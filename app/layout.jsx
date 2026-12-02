@@ -4,6 +4,7 @@ import "./imperial-tourmate.css";
 import "./tourmate-polish.css";
 import "./smart-trip-planner.css";
 import "./editorial-tourmate.css";
+import "./travel-toolkit.css";
 
 export const metadata = {
   title: "Paeleap TourMate",

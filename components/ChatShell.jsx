@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AuthPanel from "./AuthPanel.jsx";
 import TravelMessage from "./TravelMessage.jsx";
 import SmartTripPlanner from "./SmartTripPlanner.jsx";
+import TravelToolkit from "./TravelToolkit.jsx";
 import ChinaLandscape from "./ChinaLandscape.jsx";
 import useTripHistory from "./useTripHistory.js";
 import { getSupabaseBrowserClient } from "../lib/client/supabase.js";
@@ -714,6 +715,7 @@ export default function ChatShell() {
               : "Share practical travel tips for China, including transport, payments, local etiquette, and what to verify before booking.")}>
               <Icon name="book" size={17}/>{language === "zh" ? "旅行贴士" : "Travel tips"}
             </button>
+            {chatIdentity && activeTrip && !historyUnavailable && <TravelToolkit key={chatIdentity+":"+activeTrip.id} language={language} messages={messages}/>}
             <button type="button" onClick={() => document.getElementById("trips-sidebar-history")?.scrollIntoView({behavior:"smooth",block:"nearest"})}>
               <Icon name="history" size={17}/>{language === "zh" ? "我的行程" : "My trips"}
             </button>
