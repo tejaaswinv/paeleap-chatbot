@@ -1,0 +1,59 @@
+/* A single calm editorial panel for nine client-side utilities. */
+.travel-toolkit {width:min(720px,calc(100% - 28px));max-height:90dvh;padding:0;border:1px solid #e4dacb;border-radius:17px;color:#211b17;background:#f5f0e6;box-shadow:0 25px 90px #211b1740;font-family:system-ui,"PingFang SC",sans-serif;overflow:auto;overscroll-behavior:contain}
+.travel-toolkit::backdrop{background:#211b1775;backdrop-filter:blur(3px)}
+.travel-toolkit *{box-sizing:border-box}
+.travel-toolkit button{cursor:pointer}
+.travel-toolkit :focus-visible{outline:3px solid #b32e19;outline-offset:3px}
+.toolkit-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:25px 27px 20px;border-bottom:1px solid #e4dacb}
+.toolkit-header h2{font:700 30px/1.15 Georgia,"Songti SC",serif;margin:4px 0 6px;color:#211b17}
+.toolkit-header p{margin:0;font-size:13px;color:#6b5d50}
+.toolkit-header .toolkit-kicker{color:#b32e19;font-size:10px;font-weight:750;letter-spacing:.12em}
+.toolkit-close{border:1px solid #e4dacb;border-radius:50%;width:36px;height:36px;flex-shrink:0;color:#211b17;background:#fffdfb;font-size:23px;line-height:1}
+.toolkit-body{padding:21px 27px;min-width:0}
+.toolkit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.toolkit-grid button{display:flex;flex-direction:column;text-align:left;align-items:flex-start;gap:7px;min-height:123px;padding:15px;border:1px solid #e4dacb;border-radius:11px;background:#fffdfb;color:#211b17}
+.toolkit-grid button:hover,.toolkit-secondary:hover{background:#ece3d1;border-color:#b89f88}
+.toolkit-grid strong{font:700 17px/1.2 Georgia,"Songti SC",serif}
+.toolkit-grid small,.toolkit-note{font-size:12px;color:#6b5d50;line-height:1.5}
+.toolkit-symbol{color:#b32e19;font:700 25px/1 Georgia,"Songti SC",serif}
+.toolkit-grid button:nth-child(3n+2) .toolkit-symbol{color:#356957}
+.toolkit-grid button:nth-child(3n) .toolkit-symbol{color:#956025}
+.toolkit-footer{padding:15px 27px;background:#ece3d1;color:#584b3f;font-size:11px;line-height:1.5;border-top:1px solid #e4dacb}
+.toolkit-back{display:block;margin:0 0 18px;padding:4px 0;border:0;background:transparent;color:#b32e19;font-size:13px;font-weight:650}
+.toolkit-stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.toolkit-stack p,.toolkit-metrics p{margin:0;font-size:13px;overflow-wrap:anywhere}
+.toolkit-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px;align-items:end}
+.toolkit-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.toolkit-field span{font-size:12px;font-weight:650;color:#514438}
+.toolkit-field input,.toolkit-field select,.toolkit-field textarea{font:inherit;font-size:14px;background:#fffdfb;color:#211b17;min-height:40px;border:1px solid #d7cabb;border-radius:8px;padding:9px 11px;width:100%;min-width:0}
+.toolkit-field input[aria-invalid=true]{border-color:#b32e19}
+.toolkit-field textarea{resize:vertical;min-height:100px}
+.toolkit-primary,.toolkit-secondary{font-size:12px;font-weight:650;min-height:38px;padding:9px 13px;border-radius:8px}
+.toolkit-primary{background:#b32e19;color:white;border:1px solid #b32e19}
+.toolkit-primary:hover:not(:disabled){background:#912615}
+.toolkit-primary:disabled{opacity:.5;cursor:not-allowed}
+.toolkit-secondary{background:#fffdfb;color:#514438;border:1px solid #e4dacb}
+.toolkit-list{padding:0;margin:0;list-style:none;display:grid;gap:6px}
+.toolkit-list li{display:flex;align-items:center;gap:10px;background:#fffdfb;padding:11px 12px;border:1px solid #e4dacb;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+.toolkit-list li>span,.toolkit-check{flex:1;min-width:0}
+.toolkit-list li>button{border:0;background:transparent;color:#a52e19;font-size:12px;padding:5px;flex-shrink:0}
+.toolkit-check{display:flex;align-items:center;gap:10px}
+.toolkit-check input{accent-color:#356957;width:18px;height:18px;flex-shrink:0}
+.toolkit-check .packed{text-decoration:line-through;color:#6b5d50}
+.toolkit-stack progress{width:100%;height:10px;accent-color:#356957}
+.toolkit-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.toolkit-metrics>div,.toolkit-feature-result{background:#ece3d1;padding:17px;border-radius:11px;min-width:0;overflow-wrap:anywhere}
+.toolkit-metrics small,.toolkit-feature-result small{display:block;color:#6b5d50;font-size:12px;margin-bottom:7px}
+.toolkit-metrics strong,.toolkit-feature-result{font:700 clamp(18px,3vw,25px)/1.25 Georgia,"Songti SC",serif}
+.toolkit-phrases,.toolkit-results{display:grid;gap:8px}
+.toolkit-phrases article,.toolkit-results article{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #e4dacb;border-radius:9px;padding:12px;background:#fffdfb}
+.toolkit-phrases article div{min-width:0}
+.toolkit-phrases article strong{font-size:19px;color:#211b17}
+.toolkit-phrases article small,.toolkit-results article small{font-size:11px;color:#6b5d50}
+.toolkit-phrases article button{flex-shrink:0}
+.toolkit-results article{display:block;overflow-wrap:anywhere}
+.toolkit-results article p{white-space:pre-wrap;margin-top:6px}
+.toolkit-notice{padding:10px 12px;border-radius:7px;background:#ece3d1;color:#211b17;font-size:13px}
+@media(max-width:600px){.travel-toolkit{max-height:92dvh}.toolkit-header,.toolkit-body,.toolkit-footer{padding-inline:16px}.toolkit-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.toolkit-grid button{min-height:110px;padding:12px}.toolkit-grid strong{font-size:16px}.toolkit-header h2{font-size:25px}.toolkit-metrics{grid-template-columns:1fr}.toolkit-phrases article{align-items:flex-start;flex-wrap:wrap}}
+@media(max-width:330px){.toolkit-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.travel-toolkit *{transition:none!important;animation:none!important}}
