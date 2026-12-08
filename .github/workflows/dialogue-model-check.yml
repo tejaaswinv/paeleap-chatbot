@@ -1,0 +1,79 @@
+name: Pretrained dialogue evaluation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/dialogue-model-check.yml'
+      - 'app/api/chat/route.js'
+      - 'lib/ai/dialogue-assessment.js'
+      - 'lib/ai/emotion.js'
+      - 'lib/ai/safety.js'
+      - 'evaluations/dialogue-cases.mjs'
+      - 'scripts/dialogue-model/**'
+      - 'scripts/evaluate-dialogue.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dialogue-model-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate-pinned-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_HUB_DISABLE_XET: "1"
+      DIALOGUE_MODEL_URL: http://127.0.0.1:8765/v1/dialogue
+      DIALOGUE_MODEL_TIMEOUT_MS: "3000"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install model runtime
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          pip install -r scripts/dialogue-model/requirements.txt
+      - name: Evaluate safety and emotion with pinned checkpoints
+        run: |
+          export DIALOGUE_MODEL_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$DIALOGUE_MODEL_TOKEN"
+          mkdir -p reports
+          python scripts/dialogue-model/serve.py > /tmp/tourmate-model.log 2>&1 &
+          model_pid=$!
+          trap 'kill "$model_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 90); do
+            if ! kill -0 "$model_pid" 2>/dev/null; then
+              cat /tmp/tourmate-model.log
+              exit 1
+            fi
+            if curl --silent --output /dev/null --max-time 2 "$DIALOGUE_MODEL_URL"; then
+              ready=true
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" != true ]; then
+            cat /tmp/tourmate-model.log
+            exit 1
+          fi
+          status=0
+          node scripts/evaluate-dialogue.mjs --count 300 --lane live --out reports/dialogue-live-300.json || status=1
+          node scripts/evaluate-dialogue.mjs --count 500 --lane live --out reports/dialogue-live-500.json || status=1
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pretrained-dialogue-evidence
+          path: reports/dialogue-live-*.json
+          retention-days: 30
