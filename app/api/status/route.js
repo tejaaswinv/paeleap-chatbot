@@ -1,4 +1,4 @@
-import { hasConfiguredValue, localDemoEnabled, mockAiEnabled, resolveAiApiKey } from "../../../lib/config.js";
+import { hasConfiguredValue, localDemoEnabled, mockAiEnabled, resolveAiApiKey, travelPreferencesEnabled } from "../../../lib/config.js";
 
 export const runtime = "nodejs";
 
@@ -18,6 +18,7 @@ export async function GET() {
     supabaseConfigured: [process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, process.env.SUPABASE_SERVICE_ROLE_KEY].every(hasConfiguredValue),
     localDemoMode: localDemo,
     aiMockMode: mockAiEnabled(),
+    travelPreferencesEnabled: travelPreferencesEnabled(),
     aiResponseMode,
     aiChatMode: process.env.AI_CHAT_MODE === "generative" && !localDemo ? "generative" : "faq_selector",
     aiApiStyle: ["responses", "chat_completions", "anthropic"].includes(process.env.AI_API_STYLE) ? process.env.AI_API_STYLE : process.env.AI_API_STYLE ? "invalid" : "responses",

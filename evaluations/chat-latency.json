@@ -1,0 +1,59 @@
+{
+  "method": "In-process complete POST handler from Request creation through parsed response. Simulated Auth/PostgREST; real offline FAQ and classifier logic.",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v24.13.1",
+    "simulatedDatabaseDelayMs": 8
+  },
+  "baselineForPublishedReport": "9d1b52e5882e23e6e9987d53ea5af182e5fa6e5a",
+  "pretrainedModel": "disabled",
+  "provider": "offline",
+  "measurements": {
+    "fresh": {
+      "baseline": {
+        "n": 40,
+        "p50Ms": 58.21,
+        "p95Ms": 67.4,
+        "p99Ms": 78.11,
+        "databaseCallsPerTurn": [
+          6
+        ]
+      },
+      "candidate": {
+        "n": 40,
+        "p50Ms": 48.87,
+        "p95Ms": 55.94,
+        "p99Ms": 60.74,
+        "databaseCallsPerTurn": [
+          5
+        ]
+      }
+    },
+    "continued": {
+      "baseline": {
+        "n": 40,
+        "p50Ms": 66.34,
+        "p95Ms": 75.31,
+        "p99Ms": 76.25,
+        "databaseCallsPerTurn": [
+          7
+        ]
+      },
+      "candidate": {
+        "n": 40,
+        "p50Ms": 65.64,
+        "p95Ms": 75.01,
+        "p99Ms": 81.87,
+        "databaseCallsPerTurn": [
+          7
+        ]
+      }
+    }
+  },
+  "reviewPacket": {
+    "turns": 50,
+    "identicalAnswers": 30,
+    "humanRatingsReceived": 0
+  }
+}
