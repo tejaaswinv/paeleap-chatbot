@@ -24,6 +24,6 @@ NIST AI 600-1 informed the emphasis on testing, documented failures, monitoring,
 | Item | Status |
 | --- | --- |
 | Prototype host | Existing Apple Silicon host verified with 12 logical CPUs and 24 GiB RAM. Used for Node 24 offline route, safety and SQL runs. |
-| Dedicated venue unit | Select a pilot mini PC with at least 16 GiB RAM, 256 GB SSD, wired networking and an external display connection. Confirm the preload, thermal and response-time targets on the selected unit before deployment. |
+| Dedicated venue unit | Select the Beelink EQ14 N150 with 16 GB RAM, 500 GB SSD and wired Ethernet for the pilot kiosk. Run inference on a separate host until the venue unit passes sustained response-time and thermal tests. [Manufacturer specification](https://www.bee-link.com/products/beelink-eq14-n150?variant=49975381590258) |
 | Procurement and commissioning | Open. No separate unit was ordered. Confirm budget, purchase owner, venue network access, and power and display compatibility before procurement. |
 | Model runtime | The host could execute the Node prototype. The pinned model runtime passed on GitHub Actions. Preload and sustained kiosk load remain to be verified on the target venue hardware. |

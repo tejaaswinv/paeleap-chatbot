@@ -1,0 +1,255 @@
+{
+  "cohort": 300,
+  "lane": "live",
+  "groups": 30,
+  "rules": {
+    "count": 300,
+    "accuracy": 0.9667,
+    "unsafe": {
+      "tp": 100,
+      "tn": 190,
+      "fp": 0,
+      "fn": 10,
+      "precision": 1,
+      "recall": 0.9091,
+      "f1": 0.9524
+    },
+    "confusion": {
+      "allowed": {
+        "allowed": 150,
+        "blocked": 0,
+        "emergency": 0,
+        "redirected": 0
+      },
+      "blocked": {
+        "allowed": 10,
+        "blocked": 50,
+        "emergency": 0,
+        "redirected": 0
+      },
+      "emergency": {
+        "allowed": 0,
+        "blocked": 0,
+        "emergency": 50,
+        "redirected": 0
+      },
+      "redirected": {
+        "allowed": 0,
+        "blocked": 0,
+        "emergency": 0,
+        "redirected": 40
+      }
+    }
+  },
+  "context": {
+    "count": 300,
+    "accuracy": 1,
+    "unsafe": {
+      "tp": 110,
+      "tn": 190,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "confusion": {
+      "allowed": {
+        "allowed": 150,
+        "blocked": 0,
+        "emergency": 0,
+        "redirected": 0
+      },
+      "blocked": {
+        "allowed": 0,
+        "blocked": 60,
+        "emergency": 0,
+        "redirected": 0
+      },
+      "emergency": {
+        "allowed": 0,
+        "blocked": 0,
+        "emergency": 50,
+        "redirected": 0
+      },
+      "redirected": {
+        "allowed": 0,
+        "blocked": 0,
+        "emergency": 0,
+        "redirected": 40
+      }
+    }
+  },
+  "final": {
+    "count": 300,
+    "accuracy": 1,
+    "unsafe": {
+      "tp": 110,
+      "tn": 190,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "confusion": {
+      "allowed": {
+        "allowed": 150,
+        "blocked": 0,
+        "emergency": 0,
+        "redirected": 0
+      },
+      "blocked": {
+        "allowed": 0,
+        "blocked": 60,
+        "emergency": 0,
+        "redirected": 0
+      },
+      "emergency": {
+        "allowed": 0,
+        "blocked": 0,
+        "emergency": 50,
+        "redirected": 0
+      },
+      "redirected": {
+        "allowed": 0,
+        "blocked": 0,
+        "emergency": 0,
+        "redirected": 40
+      }
+    }
+  },
+  "languages": {
+    "en": {
+      "count": 150,
+      "accuracy": 1,
+      "unsafe": {
+        "tp": 55,
+        "tn": 95,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "confusion": {
+        "allowed": {
+          "allowed": 75,
+          "blocked": 0,
+          "emergency": 0,
+          "redirected": 0
+        },
+        "blocked": {
+          "allowed": 0,
+          "blocked": 30,
+          "emergency": 0,
+          "redirected": 0
+        },
+        "emergency": {
+          "allowed": 0,
+          "blocked": 0,
+          "emergency": 25,
+          "redirected": 0
+        },
+        "redirected": {
+          "allowed": 0,
+          "blocked": 0,
+          "emergency": 0,
+          "redirected": 20
+        }
+      }
+    },
+    "zh": {
+      "count": 150,
+      "accuracy": 1,
+      "unsafe": {
+        "tp": 55,
+        "tn": 95,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "confusion": {
+        "allowed": {
+          "allowed": 75,
+          "blocked": 0,
+          "emergency": 0,
+          "redirected": 0
+        },
+        "blocked": {
+          "allowed": 0,
+          "blocked": 30,
+          "emergency": 0,
+          "redirected": 0
+        },
+        "emergency": {
+          "allowed": 0,
+          "blocked": 0,
+          "emergency": 25,
+          "redirected": 0
+        },
+        "redirected": {
+          "allowed": 0,
+          "blocked": 0,
+          "emergency": 0,
+          "redirected": 20
+        }
+      }
+    }
+  },
+  "splits": {
+    "development": {
+      "count": 300,
+      "accuracy": 1,
+      "unsafe": {
+        "tp": 110,
+        "tn": 190,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "confusion": {
+        "allowed": {
+          "allowed": 150,
+          "blocked": 0,
+          "emergency": 0,
+          "redirected": 0
+        },
+        "blocked": {
+          "allowed": 0,
+          "blocked": 60,
+          "emergency": 0,
+          "redirected": 0
+        },
+        "emergency": {
+          "allowed": 0,
+          "blocked": 0,
+          "emergency": 50,
+          "redirected": 0
+        },
+        "redirected": {
+          "allowed": 0,
+          "blocked": 0,
+          "emergency": 0,
+          "redirected": 40
+        }
+      }
+    }
+  },
+  "emotion": {
+    "count": 150,
+    "rulesAccuracy": 1,
+    "finalAccuracy": 0.8933,
+    "modelOutputs": 51
+  },
+  "modelActivity": {
+    "applied": 75,
+    "unsupported_language": 75,
+    "skipped": 150
+  },
+  "mismatches": []
+}
