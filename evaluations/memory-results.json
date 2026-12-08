@@ -1,0 +1,165 @@
+{
+  "engine": "PostgreSQL 17.5 (PGlite)",
+  "pgliteVersion": "0.4.1",
+  "measured": "Scripted exact-field retrieval across logical sessions and a database reopen",
+  "retrieval": {
+    "correct": 18,
+    "total": 18
+  },
+  "controls": {
+    "passed": 7,
+    "total": 7
+  },
+  "results": [
+    {
+      "id": "M01",
+      "purpose": "Empty profile",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M02",
+      "purpose": "Full profile in a subsequent request",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M03",
+      "purpose": "Retrieve saved diet by field",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M04",
+      "purpose": "Retrieve saved transit by field",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M05",
+      "purpose": "Retrieve saved pace by field",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M06",
+      "purpose": "Retrieve saved budget by field",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M07",
+      "purpose": "Chinese read command returns same profile",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M08",
+      "purpose": "Another account starts with empty memory",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M09",
+      "purpose": "Same field has different values across accounts",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M10",
+      "purpose": "First account retains its own value",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M11",
+      "purpose": "Full profile survives reopening the database",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M12",
+      "purpose": "Second account persists across reopen",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M13",
+      "purpose": "Replacement and retry keep only the newest value",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M14",
+      "purpose": "An account stays within four rows after replacements",
+      "kind": "control",
+      "pass": true
+    },
+    {
+      "id": "M15",
+      "purpose": "A field deletion is immediately visible",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M16",
+      "purpose": "Deleting one field preserves the other fields",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M17",
+      "purpose": "Expired value is excluded from retrieval",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M18",
+      "purpose": "Next owner operation physically removes expired row",
+      "kind": "control",
+      "pass": true
+    },
+    {
+      "id": "M19",
+      "purpose": "Inferred statements and private-data fields do not become commands",
+      "kind": "control",
+      "pass": true
+    },
+    {
+      "id": "M20",
+      "purpose": "Database rejects a value outside the category vocabulary",
+      "kind": "control",
+      "pass": true
+    },
+    {
+      "id": "M21",
+      "purpose": "Anonymous role cannot execute the preference RPC",
+      "kind": "control",
+      "pass": true
+    },
+    {
+      "id": "M22",
+      "purpose": "The authenticated role also needs a user ID",
+      "kind": "control",
+      "pass": true
+    },
+    {
+      "id": "M23",
+      "purpose": "Delete all preferences for the current user",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M24",
+      "purpose": "Deleting one profile does not affect another account",
+      "kind": "retrieval",
+      "pass": true
+    },
+    {
+      "id": "M25",
+      "purpose": "Deleting an account cascades to its preference records",
+      "kind": "control",
+      "pass": true
+    }
+  ]
+}

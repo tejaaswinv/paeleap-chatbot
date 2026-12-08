@@ -9,6 +9,9 @@
 
 A bilingual Next.js application with a responsive chat interface, a local SQLite FAQ database for development (required Supabase FAQ storage in production), AI question selection, deterministic safety checks, persistent trip history, Supabase authentication, and a per-minute quota.
 
+
+See the [ten-week delivery and evidence index](docs/deliverables/README.md) for safety, memory, study materials and handover.
+
 ## Local setup
 
 Requires Node.js 22.13 or newer, including built-in `node:sqlite` support.

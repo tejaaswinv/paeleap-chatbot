@@ -964,6 +964,14 @@ export default function ChatShell() {
                   )}
                 </div>
               </form>
+              {service.data?.travelPreferencesEnabled && persona?.id === DEFAULT_PERSONA_ID && (
+                <details className="history-notice">
+                  <summary>{language === "zh" ? "旅行偏好" : "Saved travel preferences"}</summary>
+                  <p>{language === "zh"
+                    ? "发送“记住我的节奏是悠闲”可保存 30 天。发送“查看我的旅行偏好”可查看，发送“忘记我的旅行偏好”可删除。"
+                    : "Say “Remember my pace is relaxed” to save that preference for 30 days. Say “Show my saved travel preferences” to review it or “Forget my travel preferences” to clear it."}</p>
+                </details>
+              )}
               <p className="composer-note"><span>{t.enterHint}</span><span>{t.disclaimer}</span></p>
             </div>
           </div>

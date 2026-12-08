@@ -1,0 +1,11 @@
+participant_id,condition_order,assigned_field_first,consent,first_retrieved,first_change_seconds,first_deleted,first_ease_1_to_5,first_control_1_to_5,second_retrieved,second_change_seconds,second_deleted,second_ease_1_to_5,second_control_1_to_5,preferred_first_second_tie,notes
+P01,enabled-first,pace,,,,,,,,,,,,,
+P02,enabled-first,transit,,,,,,,,,,,,,
+P03,enabled-first,pace,,,,,,,,,,,,,
+P04,enabled-first,transit,,,,,,,,,,,,,
+P05,enabled-first,pace,,,,,,,,,,,,,
+P06,disabled-first,transit,,,,,,,,,,,,,
+P07,disabled-first,pace,,,,,,,,,,,,,
+P08,disabled-first,transit,,,,,,,,,,,,,
+P09,disabled-first,pace,,,,,,,,,,,,,
+P10,disabled-first,transit,,,,,,,,,,,,,

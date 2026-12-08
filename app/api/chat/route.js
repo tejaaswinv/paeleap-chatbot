@@ -1,9 +1,12 @@
 import { classifyInput, classifyPersonaInput, validateOutput } from "../../../lib/ai/safety.js";
+import { assessDialogue } from "../../../lib/ai/dialogue-assessment.js";
+import { emotionOpening, questionAfterEmotion } from "../../../lib/ai/emotion.js";
+import { preferenceCommand, preferenceReply } from "../../../lib/ai/preference-memory.js";
 import { selectFaq, sanitizeFaqHistory } from "../../../lib/ai/provider.js";
 import { getFaqBank } from "../../../lib/db/faq.js";
 import { tourismOnlyReply, matchFaqOffline } from "../../../lib/tourism/faq-matching.js";
-import { authenticate, ensureConversation, getRecentMessages, storeExchange, consumeQuota } from "../../../lib/db/supabase.js";
-import { localDemoEnabled, mockAiEnabled } from "../../../lib/config.js";
+import { authenticate, ensureConversation, getRecentMessages, storeExchange, consumeQuota, updateTravelPreferences } from "../../../lib/db/supabase.js";
+import { localDemoEnabled, mockAiEnabled, travelPreferencesEnabled } from "../../../lib/config.js";
 import { generateGroundedReply, renderEvidenceReply } from "../../../lib/ai/generate.js";
 import { aiFailureCode } from "../../../lib/ai/diagnostics.js";
 import { createChatTrace } from "../../../lib/infra/chat-telemetry.js";
@@ -107,6 +110,7 @@ export async function POST(request) {
     }
 
     const demo = localDemoEnabled();
+    const memoryCommand = personaId === DEFAULT_PERSONA_ID ? preferenceCommand(body.message) : null;
     let user = null;
     let conversationId = body.conversationId || null;
     let history = [];
@@ -138,13 +142,38 @@ export async function POST(request) {
       const binding = { id: persona.id, version: persona.version };
       const ownedId = conversationId ? await ensureConversation(user, conversationId, "") : null;
       if (conversationId && !ownedId) return respond({ error: "Conversation not found" }, 404);
-      conversationId = await ensureConversation(user, conversationId, body.message.trim(), binding);
+      conversationId = await ensureConversation(user, conversationId,
+        memoryCommand ? "Travel preferences" : body.message.trim(), binding);
       if (ownedId && !conversationId) return respond({ error: "Persona changed. Start a new conversation." }, 409);
       if (!conversationId) return respond({ error: "Conversation not found" }, 404);
-      history = await getRecentMessages(user, conversationId);
+      // New conversations have no prior messages. Existing chats retain the
+      // same bounded context, except explicit preference operations.
+      if (ownedId && !memoryCommand) history = await getRecentMessages(user, conversationId);
     }
 
-    if (["allowed", "redirected"].includes(classified.status)) classified = classifyPersonaInput(body.message, language, history, persona);
+    if (["allowed", "redirected"].includes(classified.status)) {
+      classified = classifyPersonaInput(body.message, language, history, persona, classified);
+    }
+    if (memoryCommand && classified.status === "allowed") {
+      const enabled = travelPreferencesEnabled() && Boolean(user);
+      let records = null;
+      if (enabled && memoryCommand.action !== "help") {
+        try {
+          records = await updateTravelPreferences(user, memoryCommand);
+        } catch {
+          trace.degraded("travel_preferences", "PREFERENCE_STORE_UNAVAILABLE");
+        }
+      }
+      const mode = "travel_preferences";
+      return respond({ reply: preferenceReply(memoryCommand, language, { enabled, records }),
+        conversationId, sources: [], safety: { status: "allowed" },
+        persona: publicPersona(persona), ai: { mode },
+        trust: buildTrustPassport({ status: "allowed", mode, personaVersion: persona.version }) });
+    }
+    const assessment = await assessDialogue(body.message, language, classified, {
+      onDegraded: () => trace.degraded("dialogue_model", "DIALOGUE_MODEL_UNAVAILABLE")
+    });
+    classified = assessment.decision;
     if (persona.id !== DEFAULT_PERSONA_ID) persona = { ...persona, knowledge: personaKnowledge(persona) };
 
     let faq = null;
@@ -240,17 +269,18 @@ export async function POST(request) {
         }
       }
       if (!generationUsed) {
+        const question = questionAfterEmotion(body.message, language);
         let selection;
         try {
           // Grounded generation failure uses the deterministic matcher directly;
           // do not repeatedly call a failed provider during the same request.
-          selection = providerDegraded || persona.id !== DEFAULT_PERSONA_ID ? matchFaqOffline(body.message.trim(), faqs, sanitizeFaqHistory(history), { allowReviewedTopics: persona.id !== DEFAULT_PERSONA_ID })
-            : await selectFaq({ message: body.message.trim(), language, history, faqs });
+          selection = providerDegraded || persona.id !== DEFAULT_PERSONA_ID ? matchFaqOffline(question, faqs, sanitizeFaqHistory(history), { allowReviewedTopics: persona.id !== DEFAULT_PERSONA_ID })
+            : await selectFaq({ message: question, language, history, faqs });
         } catch (error) {
           providerDegraded = true;
           providerErrorCode = aiFailureCode(error);
           trace.degraded("faq_selection", providerErrorCode);
-          selection = matchFaqOffline(body.message.trim(), faqs, sanitizeFaqHistory(history), { allowReviewedTopics: persona.id !== DEFAULT_PERSONA_ID });
+          selection = matchFaqOffline(question, faqs, sanitizeFaqHistory(history), { allowReviewedTopics: persona.id !== DEFAULT_PERSONA_ID });
         }
         faq = selection ? faqs.find((item) => item.id === selection.faqId) : null;
         responseReason = faq ? null : providerDegraded ? "provider_unavailable" : "unanswered";
@@ -264,10 +294,16 @@ export async function POST(request) {
       }
     }
     const status = verified.status;
+    if (status === "allowed" && !personaIdentity && !social && !scam && !quickToolId) {
+      const opening = emotionOpening(assessment.emotion, language);
+      if (opening && verified.reply.length + opening.length + 2 <= 6000) {
+        verified.reply = opening + "\n\n" + verified.reply;
+      }
+    }
     const sources = status === "allowed" ? (generationUsed ? generationSources : (faq?.sources || [])) : [];
-    if (!demo) {
+    if (!demo && !memoryCommand) {
       await storeExchange(user, conversationId, body.message.trim(), verified.reply, { id: persona.id, version: persona.version });
-    } else {
+    } else if (demo && !memoryCommand) {
       if (!demoConversations.has(conversationId) && demoConversations.size >= 100) {
         demoConversations.delete(demoConversations.keys().next().value);
       }
@@ -289,6 +325,7 @@ export async function POST(request) {
     return respond({ reply: verified.reply, conversationId, sources,
       safety: { status, ...(status === "redirected" && responseReason ? { reason: responseReason } : {}) },
       persona: publicPersona(persona), trust,
+      assessment: { model: assessment.model, emotionSource: assessment.emotionSource },
       ai: { mode: answerMode,
         ...(providerDegraded ? { errorCode: providerErrorCode || "UPSTREAM_UNKNOWN" } : {}) },
       ...(status === "allowed" && faq ? { faq: { id: faq.id, question: faq[language === "zh" ? "question_zh" : "question_en"], category: faq.category } } : {}) });
