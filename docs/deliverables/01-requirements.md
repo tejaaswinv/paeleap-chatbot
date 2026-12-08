@@ -26,4 +26,4 @@ NIST AI 600-1 informed the emphasis on testing, documented failures, monitoring,
 | Prototype host | Existing Apple Silicon host verified with 12 logical CPUs and 24 GiB RAM. Used for Node 24 offline route, safety and SQL runs. |
 | Dedicated venue unit | Select a pilot mini PC with at least 16 GiB RAM, 256 GB SSD, wired networking and an external display connection. Confirm the preload, thermal and response-time targets on the selected unit before deployment. |
 | Procurement and commissioning | Open. No separate unit was ordered. Confirm budget, purchase owner, venue network access, and power and display compatibility before procurement. |
-| Model runtime | The host could execute the Node prototype. Pretrained classifier weights were unavailable in the test environment, so the model runtime and kiosk load remain to be verified on deployment hardware. |
+| Model runtime | The host could execute the Node prototype. The pinned model runtime passed on GitHub Actions. Preload and sustained kiosk load remain to be verified on the target venue hardware. |

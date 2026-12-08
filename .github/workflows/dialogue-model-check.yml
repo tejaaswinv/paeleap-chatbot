@@ -70,6 +70,11 @@ jobs:
           status=0
           node scripts/evaluate-dialogue.mjs --count 300 --lane live --out reports/dialogue-live-300.json || status=1
           node scripts/evaluate-dialogue.mjs --count 500 --lane live --out reports/dialogue-live-500.json || status=1
+          for report in reports/dialogue-live-*.json; do
+            if [ -f "$report" ]; then
+              python -c 'import json, sys; print("TOURMATE_EVIDENCE " + json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$report"
+            fi
+          done
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()

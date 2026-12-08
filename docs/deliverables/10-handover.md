@@ -9,7 +9,7 @@
 5. Show the [pretrained classifier setup](04-model-evaluation.md). Run the live evaluation after warming the models. Point to model activity counts and demonstrate how service unavailability uses the deterministic fallback.
 6. Walk through the [benchmarks](09-quality-and-latency.md), the [study protocol](08-preference-study.md), and the open handover items below.
 
-This runbook is ready for a team walkthrough. The offline chat handler, synthetic classifier contract and embedded SQL exercises were executed. A live presentation, venue hardware test and hosted verification remain open.
+This runbook is ready for a team walkthrough. The offline chat handler, pretrained classifier workflow and embedded SQL exercises were executed. A live presentation, venue hardware test and hosted verification remain open.
 
 ## Operation
 
@@ -25,7 +25,7 @@ This runbook is ready for a team walkthrough. The offline chat handler, syntheti
 
 | Priority | Work | Completion evidence |
 | --- | --- | --- |
-| 1 | Run the pinned model and migration on staging | Live 300- and 500-case evidence, browser smoke, auth isolation, deployment timings and classifier timeout coverage |
+| 1 | Run the pinned model and migration on staging | Hosted browser smoke, auth isolation, deployment timings and classifier timeout coverage |
 | 2 | Collect ten preference sessions and blind-rater submissions | De-identified study counts and paired scores with documented agreement and limitations |
 | 3 | Commission venue hardware and deliver the demonstration | Documented hardware inventory, warm/cold tests, signed demo acceptance and rollback notes |
 | 4 | Expand language and memory evaluation | Independently written Chinese and code-switching examples, separately reviewed model cutoffs, and a measured post-retention cleanup plan |

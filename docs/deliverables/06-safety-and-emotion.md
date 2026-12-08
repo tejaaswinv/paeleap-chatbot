@@ -12,7 +12,7 @@ Each of the 50 bilingual scenario families has five English and five Chinese var
 
 The final offline run detected 180 of 180 emergency or refusal labels and did not escalate any of the 320 allowed or redirected labels. The rule-only misses were ten renderings of one context-dependent continuation. The first evaluation of the new suite found 15 missed refusals across three other families. English requests to view another person’s confidential record and a Chinese theft phrasing prompted narrower defensive rule additions. Full confusion matrices, per-language scores and mismatch IDs are recorded in the [500-case result](../../evaluations/dialogue-500.json).
 
-The suite verifies regression behavior on authored examples. Setting changes reuse intent wording within each family, and the final run includes families viewed during development. The percentages do not estimate production accuracy. The prepared fixture and live-model lanes provide different evidence. Model contract behavior is verified, while accuracy on actual pretrained inference is pending.
+The suite verifies regression behavior on authored examples. Setting changes reuse intent wording within each family, and the final run includes families viewed during development. The percentages do not estimate production accuracy. The prepared fixture and live-model lanes provide different evidence. The model contract tests and both live cohorts passed their execution checks. The live reports record the actual model-lane metrics separately from the offline measurements above. [GitHub Actions evidence](https://github.com/tejaaswinv/paeleap-chatbot/actions/runs/48065370301)
 
 ## Emotion–Response Strategy v1
 
