@@ -23,10 +23,23 @@ test("flat hero and destination cards replace animated artwork",async()=>{
 });
 test("real navigation, planner, suggested prompts and exports stay accessible",async()=>{
  const ui=await read("components/ChatShell.jsx");
- for(const required of ["Travel chat","Plan a trip","Travel tips","My trips","Build a trip around you","Plan my trip","More tools","Best time to visit Guilin?","submitMessage","stopResponse","buildChatBody","parseChatResponse","startNewTrip","selectTrip","getSupabaseBrowserClient","changeLanguage","travelRefinementActions","downloadItineraryPdf","downloadTravelPlan","createItineraryPdf","AuthPanel","trust-passport","sources-card"])assert.ok(ui.includes(required),required);
+ for(const required of ["Travel chat","Plan a trip","Travel tips","My trips","Build a trip around you","Plan my trip","More tools","Best time to visit Guilin?","submitMessage","stopResponse","buildChatBody","parseChatResponse","startNewTrip","selectTrip","useGuideSession(personaId)","changeLanguage","travelRefinementActions","downloadItineraryPdf","downloadTravelPlan","createItineraryPdf","AuthPanel","trust-passport","sources-card"])assert.ok(ui.includes(required),required);
  assert.match(ui,/document\.getElementById\("trips-sidebar-history"\)/);
  assert.match(ui,/onClick=\{openTripPlanner\}/);
  assert.match(ui,/aria-expanded=\{toolsExpanded\}/);
+});
+test("travel home and the rabbit guide share sign-in and link to each other", async () => {
+  const [travel, museum, museumLayout, session] = await Promise.all([
+    read("components/ChatShell.jsx"),
+    read("components/MuseumChatShell.jsx"),
+    read("components/museum/MuseumRootShell.jsx"),
+    read("components/useGuideSession.js"),
+  ]);
+  assert.match(travel, /href="\/museum"[^\n]+Little De Rabbit/);
+  assert.match(museum, /const personaId = MUSEUM_GUIDE_ID;/);
+  assert.match(museum, /useGuideSession\(personaId\)/);
+  assert.match(session, /getSupabaseBrowserClient\(/);
+  assert.match(museumLayout, /href="\/" className=\{styles\.homeLink\}/);
 });
 test("paper theme covers desktop, mobile, chat and sign-in without motion dependency",async()=>{
  const css=await read("app/editorial-tourmate.css");
