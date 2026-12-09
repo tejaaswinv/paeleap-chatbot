@@ -1,3 +1,14 @@
+import { getPlanningReferences } from '../../../lib/db/planning.js';
+import { DESHOU_PERSONA_ID, generateMuseumAnswer } from "../../../lib/ai/museum.js";
+import { generateTourismAnswer, retrieveAnswerReferences, isBroadTransportQuestion } from "../../../lib/ai/answer.js";
+import { isPersonaIdentityQuestion, personaIdentityReply } from "../../../lib/personas/identity.js";
+import { isWeatherRequest, isWeatherFollowup, getWeatherReply } from "../../../lib/weather.js";
+import { readAttachmentRequest } from "../../../lib/attachments/request.js";
+import { AttachmentError, prepareAttachment } from "../../../lib/attachments/files.js";
+import { answerAttachment, privateImageRequest, attachmentRefusal } from "../../../lib/attachments/analyze.js";
+import { identifyMuseumArtifact, isArtifactIdentificationRequest, museumAttachmentRefusal } from "../../../lib/attachments/museum.js";
+import { attachmentPrompt, attachmentTranscript, MAX_ATTACHMENT_MESSAGE } from "../../../lib/attachments/shared.js";
+import {captureAnalytics} from '../../../lib/admin/analytics.js';
 import { classifyInput, classifyPersonaInput, validateOutput } from "../../../lib/ai/safety.js";
 import { assessDialogue } from "../../../lib/ai/dialogue-assessment.js";
 import { emotionOpening, questionAfterEmotion } from "../../../lib/ai/emotion.js";
@@ -21,6 +32,7 @@ import { generateTourismReply } from "../../../lib/ai/tourism-generation.js";
 import { DEFAULT_PERSONA_ID, publicPersona, resolvePersona, personaKnowledge } from "../../../lib/personas/index.js";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_CHARACTERS = 6000;
 // Keep the existing character contract for bilingual clients, but stop reading
@@ -64,6 +76,7 @@ async function boundedBodyText(request) {
   } catch (error) {
     // Stop pulling additional chunks even when Content-Length was absent or false.
     try { await reader.cancel(); } catch { /* closing a failed stream is best effort */ }
+    if (error instanceof AttachmentError) return respond({ error: "Upload one valid image or document up to 2 MB." }, error.status);
     if (error instanceof PayloadError) throw error;
     throw new PayloadError("Invalid request body", 400);
   } finally { reader.releaseLock(); }
@@ -89,16 +102,26 @@ function localHistory(value) {
 }
 
 export async function POST(request) {
+  const startedAt = Date.now();
   const trace = createChatTrace();
   const respond = (body, status = 200) => json(body, status, trace.headers());
   try {
-    const bodyText = await boundedBodyText(request);
-    let body;
-    try { body = JSON.parse(bodyText); } catch { return respond({ error: "Malformed JSON" }, 400); }
+    let body; let file = null;
+    if (/^multipart\/form-data/i.test(request.headers.get('content-type') || '')) {
+      ({body,file} = await readAttachmentRequest(request));
+    } else {
+      const bodyText = await boundedBodyText(request);
+      try { body = JSON.parse(bodyText); } catch { return respond({ error: "Malformed JSON" }, 400); }
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) return respond({ error: "Invalid payload" }, 400);
+    if ('attachment' in body || 'file' in body) return respond({error:'Attachments require multipart upload'},400);
 
     const language = body.language === "zh" ? "zh" : body.language === "en" || body.language == null ? "en" : null;
     if (!language) return respond({ error: "Language must be en or zh" }, 400);
+    if (file) {
+      if (body.message != null && (typeof body.message !== 'string' || body.message.length > MAX_ATTACHMENT_MESSAGE)) return respond({error:'Attachment message is too long'},400);
+      body.message = attachmentPrompt(body.message, language, body.personaId);
+    }
     const personaId = body.personaId ?? DEFAULT_PERSONA_ID;
     if (typeof personaId !== "string" || !/^[a-z][a-z0-9-]{1,63}$/.test(personaId)) {
       return respond({ error: "Invalid personaId" }, 400);
@@ -110,7 +133,7 @@ export async function POST(request) {
     }
 
     const demo = localDemoEnabled();
-    const memoryCommand = personaId === DEFAULT_PERSONA_ID ? preferenceCommand(body.message) : null;
+    const memoryCommand = !file && personaId === DEFAULT_PERSONA_ID ? preferenceCommand(body.message) : null;
     let user = null;
     let conversationId = body.conversationId || null;
     let history = [];
@@ -143,7 +166,7 @@ export async function POST(request) {
       const ownedId = conversationId ? await ensureConversation(user, conversationId, "") : null;
       if (conversationId && !ownedId) return respond({ error: "Conversation not found" }, 404);
       conversationId = await ensureConversation(user, conversationId,
-        memoryCommand ? "Travel preferences" : body.message.trim(), binding);
+        memoryCommand ? "Travel preferences" : file ? "Attachment" : body.message.trim(), binding);
       if (ownedId && !conversationId) return respond({ error: "Persona changed. Start a new conversation." }, 409);
       if (!conversationId) return respond({ error: "Conversation not found" }, 404);
       // New conversations have no prior messages. Existing chats retain the
@@ -177,6 +200,7 @@ export async function POST(request) {
     if (persona.id !== DEFAULT_PERSONA_ID) persona = { ...persona, knowledge: personaKnowledge(persona) };
 
     let faq = null;
+    let analyticsRecordIds = [];
     let providerDegraded = false;
     let providerErrorCode = null;
     let generationUsed = false;
@@ -186,20 +210,33 @@ export async function POST(request) {
     let responseReason = classified.status === "redirected" ? "out_of_scope" : null;
     const generativeTourMate = persona.id === DEFAULT_PERSONA_ID && !demo && !mockAiEnabled() &&
       process.env.AI_CHAT_MODE === "generative";
-    const identityQuestion = /^(?:who are you|what is your name|你是谁|你是誰|你叫什么名字|你叫什麼名字)[?？!！。\s]*$/i.test(body.message.trim());
-    const personaIdentity = classified.status === "allowed" && persona.id !== DEFAULT_PERSONA_ID && identityQuestion;
-    const social = classified.status === "allowed" && !personaIdentity && !generativeTourMate
+    const expandedGeneration = !demo && !mockAiEnabled() && persona.id === DEFAULT_PERSONA_ID &&
+      process.env.AI_RESPONSE_MODE === "generated";
+    const personaIdentity = !file && classified.status === "allowed" && persona.id !== DEFAULT_PERSONA_ID && isPersonaIdentityQuestion(body.message);
+    const social = !file && classified.status === "allowed" && !personaIdentity && !generativeTourMate
       ? socialReply(body.message.trim(), language, persona) : null;
-    const scam = classified.status === "allowed" && !personaIdentity && !social
+    const scam = !file && classified.status === "allowed" && !personaIdentity && !social
       ? scamPreventionReply(body.message.trim(), language) : null;
-    const quickToolId = classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
+    const quickToolId = !file && classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
       !personaIdentity && !social && !scam ? matchTravelTool(body.message.trim()) : null;
-    const followup = classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
+    const followup = !file && classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
       !personaIdentity && !social && !scam && !quickToolId && !generativeTourMate
       ? (resolveConfirmation(body.message.trim(), history, language) || resolveTravelFollowup(body.message.trim(), history, language)) : null;
-    if (personaIdentity) {
+    if (file && classified.status === 'allowed') {
+      // Parse only after Auth, quota, conversation ownership and persona checks.
+      // Files are per-request evidence; raw bytes/OCR are never stored in chats.
+      const attached = persona.id === DESHOU_PERSONA_ID
+        ? privateImageRequest(body.message) ? museumAttachmentRefusal(language)
+          : await identifyMuseumArtifact({attachment:await prepareAttachment(file),message:body.message,language,persona})
+        : persona.id !== DEFAULT_PERSONA_ID ? {reply:language === 'zh' ? '当前场馆导览未启用附件。请使用场馆已批准的资料提问。' : 'Attachments are not enabled for this venue guide. Please ask about its approved visitor information.',status:'allowed',mode:'attachment_unavailable',sources:[]}
+        : privateImageRequest(body.message) ? attachmentRefusal(language)
+        : await answerAttachment({attachment:await prepareAttachment(file),message:body.message,language});
+      verified = {reply:attached.reply,status:attached.status};
+      generationUsed = true; generationMode = attached.mode; generationSources = attached.sources;
+      analyticsRecordIds=attached.recordIds||[];
+    } else if (personaIdentity) {
       // Identity is public administrator data, never a visitor/model-authored role.
-      verified = { reply: persona.greeting[language], status: "allowed" };
+      verified = { reply: personaIdentityReply(persona, language), status: "allowed" };
     } else if (social) {
       // Standalone greetings and short social turns need no fact retrieval.
       // Safety classification ran first, and the server owns the response.
@@ -241,21 +278,38 @@ export async function POST(request) {
           responseReason = "unanswered";
         }
       }
+    } else if (persona.id === DESHOU_PERSONA_ID && classified.status === 'allowed' && isArtifactIdentificationRequest(body.message)) {
+      const identified = await identifyMuseumArtifact({message:body.message,language,persona});
+      verified={reply:identified.reply,status:identified.status};
+      generationUsed=true;generationMode=identified.mode;generationSources=identified.sources;
+      analyticsRecordIds=identified.recordIds||[];
+    } else if (classified.status === "allowed" && (isWeatherRequest(body.message) || isWeatherFollowup(body.message, history))) {
+      // The tool runs only after Auth, quota, ownership and input/persona checks.
+      // Museum profiles cannot use global city weather to escape venue scope.
+      const weather = persona.id === DEFAULT_PERSONA_ID ? await getWeatherReply({ message: body.message, history, language })
+        : { reply: language === "zh" ? "当前场馆导览未开放实时天气查询，请查看当地官方天气服务。" : "Live weather lookup is not enabled for this venue guide. Please check the local official weather service.",
+          status: "allowed", sources: [], mode: "weather_unavailable" };
+      verified = { reply: weather.reply, status: weather.status };
+      generationUsed = true; generationMode = weather.mode; generationSources = weather.sources;
     } else if (classified.status === "allowed") {
       const faqs = persona.id === DEFAULT_PERSONA_ID ? await getFaqBank() : persona.knowledge;
       const planningRecords = persona.id === DEFAULT_PERSONA_ID ? reviewedPlanningRecords(body.message, faqs) : [];
-      if (!generativeTourMate && planningRecords.length) {
+      if (!generativeTourMate && !expandedGeneration && planningRecords.length) {
         verified = { reply: renderEvidenceReply(planningRecords, language, persona), status: "allowed" };
         generationUsed = true;
         generationMode = "curated_evidence";
         generationSources = [...new Map(planningRecords.flatMap(record => record.sources || []).map(source => [source.url, source])).values()];
       }
-      const groundedMode = (generativeTourMate || process.env.AI_RESPONSE_MODE === "grounded" || persona.id !== DEFAULT_PERSONA_ID) && !demo && !mockAiEnabled();
+      const groundedMode = (generativeTourMate || expandedGeneration || process.env.AI_RESPONSE_MODE === "grounded" || persona.id !== DEFAULT_PERSONA_ID) && !demo && !mockAiEnabled();
       if (groundedMode && !generationUsed) {
         try {
-          const generated = generativeTourMate
-            ? await generateTourismReply({ message: body.message.trim(), language, history, faqs })
-            : await generateGroundedReply({ message: body.message.trim(), language, history, faqs, persona });
+          const input = { message: body.message.trim(), language, history, faqs, persona };
+          const generated = persona.id === DESHOU_PERSONA_ID
+            ? await generateMuseumAnswer(input)
+            : expandedGeneration
+              ? await generateTourismAnswer({ ...input, planningRecords: process.env.FAQ_BANK_VERSION === "v2" ? await getPlanningReferences(body.message, history) : [] })
+              : generativeTourMate ? await generateTourismReply(input) : await generateGroundedReply(input);
+          analyticsRecordIds = generated.recordIds || [];
           verified = { reply: generated.reply, status: generated.status };
           generationSources = generated.sources;
           generationUsed = true;
@@ -294,15 +348,16 @@ export async function POST(request) {
       }
     }
     const status = verified.status;
-    if (status === "allowed" && !personaIdentity && !social && !scam && !quickToolId) {
+    if (status === "allowed" && !file && !personaIdentity && !social && !scam && !quickToolId && persona.id === DEFAULT_PERSONA_ID) {
       const opening = emotionOpening(assessment.emotion, language);
       if (opening && verified.reply.length + opening.length + 2 <= 6000) {
         verified.reply = opening + "\n\n" + verified.reply;
       }
     }
+    const userContent = file ? attachmentTranscript(body.message, file.name, language, persona.id) : body.message.trim();
     const sources = status === "allowed" ? (generationUsed ? generationSources : (faq?.sources || [])) : [];
     if (!demo && !memoryCommand) {
-      await storeExchange(user, conversationId, body.message.trim(), verified.reply, { id: persona.id, version: persona.version });
+      await storeExchange(user, conversationId, userContent, verified.reply, { id: persona.id, version: persona.version });
     } else if (demo && !memoryCommand) {
       if (!demoConversations.has(conversationId) && demoConversations.size >= 100) {
         demoConversations.delete(demoConversations.keys().next().value);
@@ -311,7 +366,7 @@ export async function POST(request) {
         updatedAt: Date.now(),
         personaId: persona.id, personaVersion: persona.version,
         messages: [...history,
-          { role: "user", content: body.message.trim() },
+          { role: "user", content: userContent },
           { role: "assistant", content: verified.reply.slice(0, 6000) }
         ].slice(-12)
       });
@@ -319,6 +374,11 @@ export async function POST(request) {
     const answerMode = personaIdentity ? "persona_identity" : social ? "conversation_support"
       : scam ? "scam_prevention" : followup?.kind === "reviewed_faq" && faq ? "contextual_faq"
       : generationUsed ? generationMode : providerDegraded ? "curated_faq_fallback" : "curated_faq";
+    if (!demo && !memoryCommand && persona.id === DESHOU_PERSONA_ID) {
+      await captureAnalytics({ user, conversationId, message: userContent, question: body.message, startedAt,
+        persona, history, recordIds: analyticsRecordIds, status, mode: answerMode, inputType: file ? (file.type.startsWith("image/") ? "image" : "document") : "text",
+        language, degraded: providerDegraded, inScope: classified.status === "allowed" });
+    }
     const trust = buildTrustPassport({
       status, mode: answerMode, sources, personaVersion: persona.version, providerDegraded
     });
@@ -330,6 +390,7 @@ export async function POST(request) {
         ...(providerDegraded ? { errorCode: providerErrorCode || "UPSTREAM_UNKNOWN" } : {}) },
       ...(status === "allowed" && faq ? { faq: { id: faq.id, question: faq[language === "zh" ? "question_zh" : "question_en"], category: faq.category } } : {}) });
   } catch (error) {
+    if (error instanceof AttachmentError) return respond({ error: "Upload one valid image or document up to 2 MB." }, error.status);
     if (error instanceof PayloadError) return respond({ error: error.message }, error.status);
     // Never return raw upstream response bodies, database errors, or credentials to clients.
     const message = error instanceof Error ? error.message : "";

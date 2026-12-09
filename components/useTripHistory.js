@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createTrip, fetchRemoteMessages, fetchRemoteTrips, mergeRemoteTrips,
-  restoreTripCollection, serializeTripCollection, tripStorageKey } from "../lib/client/trips.js";
+  restoreTripCollection, serializeTripCollection, tripStorageKey, deleteRemoteTrip, removeTripFromCollection } from "../lib/client/trips.js";
 import { DEFAULT_PERSONA_ID } from "../lib/client/personas.js";
 
 export default function useTripHistory(identity, client, personaId = DEFAULT_PERSONA_ID) {
@@ -11,6 +11,9 @@ export default function useTripHistory(identity, client, personaId = DEFAULT_PER
   const [storageFailed, setStorageFailed] = useState(false);
   const [syncFailed, setSyncFailed] = useState(false);
   const [syncAttempt, setSyncAttempt] = useState(0);
+  const [deletingTripId, setDeletingTripId] = useState(null);
+  const deletedIds = useRef(new Set());
+  const channel = useRef(null);
   const messageLoads = useRef(new Map());
 
   // Invalidate all outstanding reads when the authenticated scope changes.
@@ -18,6 +21,37 @@ export default function useTripHistory(identity, client, personaId = DEFAULT_PER
     for (const controller of messageLoads.current.values()) controller.abort();
     messageLoads.current.clear();
   }, [owner, client]);
+
+  const currentOwner = useRef(owner);
+  const collectionRef = useRef(collection);
+  const skipBroadcastWrite = useRef(false);
+  useEffect(() => { collectionRef.current = collection; }, [collection]);
+
+  useEffect(() => {
+    currentOwner.current = owner;
+    deletedIds.current = new Set();
+    skipBroadcastWrite.current = false;
+    setDeletingTripId(null);
+    if (!owner || typeof BroadcastChannel === "undefined") return;
+    let connection;
+    try { connection = new BroadcastChannel(`paeleap.history.${owner}`); } catch { return; }
+    channel.current = connection;
+    connection.onmessage = ({ data }) => {
+      if (data?.type !== "deleted" || typeof data.tripId !== "string" ||
+          (data.conversationId != null && !/^[0-9a-f-]{36}$/i.test(data.conversationId))) return;
+      if (data.conversationId) deletedIds.current.add(data.conversationId);
+      // The deleting tab writes the authoritative cache. A receiver must not
+      // overwrite that cache with its older snapshot of unrelated drafts.
+      if (collectionRef.current.owner === owner && collectionRef.current.trips.some(item =>
+        item.id === data.tripId || (data.conversationId && item.conversationId === data.conversationId))) skipBroadcastWrite.current = true;
+      setCollection(current => {
+        if (current.owner !== owner) return current;
+        const trip = current.trips.find(item => item.id === data.tripId || (data.conversationId && item.conversationId === data.conversationId));
+        return trip ? removeTripFromCollection(current, trip.id, personaId) : current;
+      });
+    };
+    return () => { connection.close(); if (channel.current === connection) channel.current = null; };
+  }, [owner, personaId]);
 
   useEffect(() => {
     setStorageFailed(false);
@@ -50,10 +84,18 @@ export default function useTripHistory(identity, client, personaId = DEFAULT_PER
 
   useEffect(() => {
     if (!identity || collection.owner !== owner) return;
+    if (skipBroadcastWrite.current) { skipBroadcastWrite.current = false; return; }
     const serialized = serializeTripCollection(collection, { includeMessages: identity === "demo" });
     let persistent = false;
     try { window.localStorage.setItem(tripStorageKey(identity, personaId), serialized); persistent = true; } catch { /* Report persistence failure. */ }
     try { window.sessionStorage.setItem(tripStorageKey(identity, personaId), serialized); } catch { /* Optional fallback. */ }
+    // Retire old copies after v3 persistence, so deleted content is never
+    // restored by the legacy migration fallback on a later visit.
+    if (persistent && personaId === DEFAULT_PERSONA_ID) {
+      for (const store of ["localStorage", "sessionStorage"]) {
+        try { window[store].removeItem(`paeleap.trips.v2.${identity}`); window[store].removeItem(`paeleap.chat.v1.${identity}`); } catch { /* Optional legacy cleanup. */ }
+      }
+    }
     setStorageFailed(!persistent);
   }, [collection, identity, owner, personaId]);
 
@@ -61,16 +103,16 @@ export default function useTripHistory(identity, client, personaId = DEFAULT_PER
     if (!identity || identity === "demo" || !client) return undefined;
     const controller = new AbortController();
     setSyncFailed(false);
-    let timedOut = false;
-    const timeout = window.setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
     fetchRemoteTrips(client, controller.signal, personaId).then((rows) => {
       if (controller.signal.aborted) return;
-      setCollection((current) => current.owner !== owner ? current : {
-        ...current, trips: mergeRemoteTrips(current.trips, rows, personaId)
+      setCollection((current) => {
+        if (current.owner !== owner) return current;
+        const trips = mergeRemoteTrips(current.trips, rows.filter(row => !deletedIds.current.has(row.id)), personaId);
+        if (!trips.length) trips.push(createTrip(personaId));
+        return { ...current, trips, activeTripId: trips.some(trip => trip.id === current.activeTripId) ? current.activeTripId : trips[0].id };
       });
-    }).catch(() => { if (!controller.signal.aborted || timedOut) setSyncFailed(true); })
-      .finally(() => window.clearTimeout(timeout));
-    return () => { timedOut = false; window.clearTimeout(timeout); controller.abort(); };
+    }).catch(() => { if (!controller.signal.aborted) setSyncFailed(true); });
+    return () => controller.abort();
   }, [identity, owner, personaId, client, syncAttempt]);
 
   const updateTrip = useCallback((id, update) => {
@@ -119,7 +161,24 @@ export default function useTripHistory(identity, client, personaId = DEFAULT_PER
     setCollection((current) => current.owner !== owner || !current.trips.some((trip) => trip.id === id) ? current : { ...current, activeTripId: id });
   }
 
+  async function deleteTrip(trip) {
+    trip = collection.trips.find(item => item.id === trip?.id);
+    if (!trip || trip.pending || deletingTripId || collection.owner !== owner) return false;
+    setDeletingTripId(trip.id);
+    try {
+      if (identity !== "demo" && trip.conversationId) {
+        if (!client) throw new Error("Session unavailable");
+        await deleteRemoteTrip(client, trip.conversationId);
+      }
+      if (currentOwner.current !== owner) return false;
+      if (trip.conversationId) deletedIds.current.add(trip.conversationId);
+      setCollection(current => current.owner === owner ? removeTripFromCollection(current, trip.id, personaId) : current);
+      channel.current?.postMessage({ type: "deleted", tripId: trip.id, conversationId: trip.conversationId });
+      return true;
+    } finally { if (currentOwner.current === owner) setDeletingTripId(null); }
+  }
+
   return { trips: collection.owner === owner ? collection.trips : [], activeTrip, updateTrip, newTrip, selectTrip,
-    ready: Boolean(identity && collection.owner === owner && activeTrip), storageFailed, syncFailed,
+    deleteTrip, deletingTripId, ready: Boolean(identity && collection.owner === owner && activeTrip), storageFailed, syncFailed,
     retrySync: () => setSyncAttempt((attempt) => attempt + 1), retryMessages: () => loadMessages(activeTrip) };
 }

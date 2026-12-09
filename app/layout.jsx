@@ -5,6 +5,8 @@ import "./tourmate-polish.css";
 import "./smart-trip-planner.css";
 import "./editorial-tourmate.css";
 import "./travel-toolkit.css";
+import "./museum-experience.css";
+import RecoveryRouter from "../components/RecoveryRouter.jsx";
 
 export const metadata = {
   title: "Paeleap TourMate",
@@ -21,7 +23,7 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><RecoveryRouter />{children}</body>
     </html>
   );
 }
