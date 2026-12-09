@@ -402,3 +402,6 @@
 }
 
 .museum-guide-link { font-size: .8rem; text-underline-offset: .2em; }
+
+.editorial-tourmate .museum-guide-link { display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; padding: .35rem .65rem; border: 1px solid #b89559; border-radius: 999px; background: #f9ebce; color: #572b1e; font-weight: 650; white-space: nowrap; text-decoration: none; }
+.editorial-tourmate .museum-guide-link:hover { background: #f3dfb3; }

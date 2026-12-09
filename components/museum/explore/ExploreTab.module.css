@@ -45,3 +45,9 @@
   font-size: clamp(1.8rem, 5vw, 3rem);
   line-height: 1.15;
 }
+
+
+.rabbitCard { display: grid; grid-template-columns: clamp(84px, 15vw, 150px) minmax(0, 1fr); align-items: center; gap: clamp(.75rem, 3vw, 1.5rem); text-align: left; width: min(100%, 470px); margin: 0 0 1.75rem; padding: .8rem 1rem; border: 1px solid #f4e2ae55; border-radius: 1.5rem; background: #191d17bd; color: #fff6e1; }
+.rabbitPortrait { display: grid; place-items: center; height: clamp(92px, 15vw, 150px); font-size: 3rem; background: radial-gradient(ellipse, #d0a78355, transparent 70%); }
+.rabbitCard h2 { margin: 0 0 .3rem; font-size: clamp(1.05rem, 3vw, 1.5rem); }
+.rabbitCard p { margin: 0 0 .6rem; font-size: .9rem; line-height: 1.5; color: #f7efd7; }

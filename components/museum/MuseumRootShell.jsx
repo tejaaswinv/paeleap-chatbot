@@ -36,7 +36,10 @@ export function useMuseumShell() {
 function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthenticated = false, museumTitle, chatProps }) {
   const auth = useMuseumAuth();
   const [activeTab, changeTab] = useState("Explore");
-  const setActiveTab = tab => tab === "Explore" ? changeTab(tab) : auth.request(() => changeTab(tab));
+  const setActiveTab = tab => {
+    if (tab === "Explore" || tab === "Tour") changeTab(tab);
+    else auth.request(() => changeTab(tab));
+  };
   useEffect(() => { if (!auth.user) { changeTab("Explore"); setDisplayedTab("Explore"); } }, [auth.user]);
   const [displayedTab, setDisplayedTab] = useState("Explore");
   const [selectedHall, setSelectedHall] = useState(null);
@@ -136,11 +139,9 @@ function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthentic
   function startTour(hall) {
     const published = halls.find(item => item.id === hall.id);
     if (!published) return;
-    auth.request(() => {
-      focusTour.current = true;
-      setSelectedHall(published);
-      changeTab("Tour");
-    });
+    focusTour.current = true;
+    setSelectedHall(published);
+    changeTab("Tour");
   }
 
   return <MuseumShellContext.Provider value={context}>
@@ -152,12 +153,13 @@ function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthentic
       {displayedTab === "Ask" && !reduced && <div className={styles.tourScene} aria-hidden="true"><AskBackgroundScene /></div>}
       </motion.div>
       <GlossyCard as="header" className={styles.header}>
-        <a className={styles.brand} href="/guides" aria-label={zh ? "德寿宫博物馆首页" : "Deshou Palace museum home"}>
+        <a className={styles.brand} href="/" aria-label={zh ? "返回 TourMate 首页" : "Return to TourMate home"}>
           <MuseumWordmark />
           <span><span className={styles.eyebrow}>{zh ? "南宋 · 杭州" : "SOUTHERN SONG · HANGZHOU"}</span>
             <span className={styles.museumTitle}>{museumTitle || (zh ? "南宋德寿宫遗址博物馆" : "Deshou Palace Ruins Museum")}</span></span>
         </a>
         <div className={styles.actions}>
+          <a href="/" className={styles.homeLink}><span aria-hidden="true">←</span> {zh ? "首页" : "Home"}</a>
           <div className={styles.languages} role="group" aria-label={zh ? "语言" : "Language"}>
             <GlossyButton aria-pressed={!zh} onClick={() => onLanguageChange?.("en")}>EN</GlossyButton>
             <GlossyButton aria-pressed={zh} onClick={() => onLanguageChange?.("zh")}>中文</GlossyButton>
@@ -185,7 +187,7 @@ function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthentic
 
         {TABS.map(tab => <motion.section key={tab} role="tabpanel" id={`${id}-${tab}-panel`}
           aria-labelledby={`${id}-${tab}`} hidden={displayedTab !== tab} initial={false} animate={{opacity:switching ? 0 : 1,filter: switching && !reduced ? "blur(5px)" : "blur(0px)"}} transition={{duration: reduced ? 0 : .18}} tabIndex={0} className={`${styles.panel} ${styles.explorePanel}`}>
-          {displayedTab === tab && (tab === "Explore" ? <ExploreTab language={language} halls={halls} hallStatus={hallStatus} artifactId={artifactId} onStartTour={startTour} onRetry={() => setAttempt(value => value + 1)} /> : tab === "Ask" ? <AskTab {...chatProps} language={language} /> : tab === "Tour" ? <TourTab hall={selectedHall} halls={halls} language={language} sceneHost={tourSceneHost} onSelectHall={context.setSelectedHall} saved={saved} onToggleSaved={toggleSaved} /> : <SavedTab halls={halls} saved={saved} language={language} />)}
+          {displayedTab === tab && (tab === "Explore" ? <ExploreTab language={language} halls={halls} hallStatus={hallStatus} artifactId={artifactId} onStartTour={startTour} onAsk={() => setActiveTab("Ask")} onRetry={() => setAttempt(value => value + 1)} /> : tab === "Ask" ? <AskTab {...chatProps} language={language} /> : tab === "Tour" ? <TourTab hall={selectedHall} halls={halls} language={language} sceneHost={tourSceneHost} onSelectHall={context.setSelectedHall} saved={saved} onToggleSaved={toggleSaved} /> : <SavedTab halls={halls} saved={saved} language={language} />)}
         </motion.section>)}
       </main>
 
@@ -211,7 +213,8 @@ export function MuseumEntryStatus({ language, failed, onRetry }) {
     <div className={styles.atmosphere} aria-hidden="true" />
     <GlossyCard className={styles.entryCard}>
       <MuseumWordmark />
-      <h1>{zh ? "德寿宫" : "Deshou Palace"}</h1>
+      <h1>{zh ? "小德兔" : "Little De Rabbit"}</h1>
+      <a href="/" className={styles.homeLink}><span aria-hidden="true">←</span> {zh ? "首页" : "Home"}</a>
       {failed ? <>
         <p role="alert">{zh ? "小德兔导览暂不可用。" : "The Little De Rabbit guide is temporarily unavailable."}</p>
         <GlossyButton onClick={onRetry}>{zh ? "重试" : "Try again"}</GlossyButton>

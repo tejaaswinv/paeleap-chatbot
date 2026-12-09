@@ -9,11 +9,11 @@ import ChinaLandscape from "./ChinaLandscape.jsx";
 import useTripHistory from "./useTripHistory.js";
 import AttachmentPicker from "./AttachmentPicker.jsx";
 import { attachmentPrompt, attachmentTranscript, MAX_ATTACHMENT_MESSAGE } from "../lib/attachments/shared.js";
-import { getSupabaseBrowserClient } from "../lib/client/supabase.js";
+import useGuideSession from "./useGuideSession.js";
 import { localHistoryForRequest } from "../lib/client/trips.js";
 import { travelRefinementActions, downloadableTravelPlan, formatTravelPlanDownload } from "../lib/client/travel-actions.js";
 import { compileItinerary, createItineraryPdf } from "../lib/client/itinerary-pdf.js";
-import { DEFAULT_PERSONA_ID, parsePublicPersona, personaIdFromSearch, provenanceLabel } from "../lib/client/personas.js";
+import { DEFAULT_PERSONA_ID, personaIdFromSearch, provenanceLabel } from "../lib/client/personas.js";
 import {
   MAX_MESSAGE_LENGTH,
   SAFETY_LABELS,
@@ -265,14 +265,8 @@ function Message({ message, language, copied, onCopy, avatar }) {
 }
 
 export default function ChatShell() {
-  const [language, setLanguage] = useState("en");
-  const [service, setService] = useState({ state: "loading", data: null });
-  const [statusAttempt, setStatusAttempt] = useState(0);
   const [personaId, setPersonaId] = useState(null);
-  const [profile, setProfile] = useState({ state: "loading", data: null });
-  const [authClient, setAuthClient] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [session, setSession] = useState(null);
+  const { language, setLanguage, service, profile, setProfile, persona, authClient, authReady, session, setStatusAttempt } = useGuideSession(personaId);
   const [copied, setCopied] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(false);
@@ -288,7 +282,6 @@ export default function ChatShell() {
   const sidebarRef = useRef(null);
   const historyButtonRef = useRef(null);
   const t = text[language];
-  const persona = profile.data;
   const personaName = persona?.name[language] || "Paeleap";
   const avatar = persona?.id === DEFAULT_PERSONA_ID ? "旅" : Array.from(personaName)[0];
   const personaReady = profile.state === "ready";
@@ -301,82 +294,6 @@ export default function ChatShell() {
     selectPersona();
     window.addEventListener("popstate", selectPersona);
     return () => window.removeEventListener("popstate", selectPersona);
-  }, []);
-
-  useEffect(() => {
-    if (!personaId) return undefined;
-    const controller = new AbortController();
-    let active = true;
-    const timeout = window.setTimeout(() => controller.abort(), 10000);
-    setProfile({ state: "loading", data: null });
-    fetch(`/api/personas?id=${encodeURIComponent(personaId)}`, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Assistant unavailable");
-        const payload = await response.json();
-        const next = parsePublicPersona(payload.persona);
-        if (next.id !== personaId) throw new Error("Mismatched assistant profile");
-        if (active) setProfile({ state: "ready", data: next });
-      })
-      .catch(() => { if (active) setProfile({ state: "error", data: null }); })
-      .finally(() => window.clearTimeout(timeout));
-    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
-  }, [personaId, statusAttempt]);
-
-  useEffect(() => {
-    if (persona) document.title = `${persona.name[language]} · ${persona.venue[language]}`;
-  }, [persona, language]);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("paeleap.language");
-      if (saved === "zh") setLanguage("zh");
-    } catch { /* The chat can run when browser storage is disabled. */ }
-  }, []);
-
-  useEffect(() => {
-    try { window.localStorage.setItem("paeleap.language", language); } catch { /* Optional preference. */ }
-    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
-  }, [language]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    const timeout = window.setTimeout(() => controller.abort(), 10000);
-    setService({ state: "loading", data: null });
-    fetch("/api/status", { cache: "no-store", signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error("Status unavailable");
-        return response.json();
-      })
-      .then((data) => {
-        if (data?.service !== "paeleap-tourism-ai") throw new Error("Invalid service status");
-        if (active) setService({ state: "ready", data });
-      })
-      .catch(() => {
-        if (active) setService({ state: "error", data: null });
-      })
-      .finally(() => window.clearTimeout(timeout));
-    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
-  }, [statusAttempt]);
-
-  useEffect(() => {
-    let active = true;
-    let client;
-    try { client = getSupabaseBrowserClient(); } catch { client = null; }
-    setAuthClient(client);
-    if (!client) {
-      setAuthReady(true);
-      return undefined;
-    }
-    client.auth.getSession()
-      .then(({ data }) => { if (active) setSession(data.session || null); })
-      .catch(() => { if (active) setSession(null); })
-      .finally(() => { if (active) setAuthReady(true); });
-    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession || null);
-      setAuthReady(true);
-    });
-    return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
 
   const demoMode = service.data?.localDemoMode === true;
@@ -785,7 +702,7 @@ export default function ChatShell() {
           <div className="service-pill"><span className={`status-dot ${service.state}`} />{statusLabel}</div>
           {persona && persona.id !== DEFAULT_PERSONA_ID && <span className="profile-identity" title={`${t.profileVersion} ${persona.version}`}>{personaName}</span>}
           <div className="topbar-actions">
-            <a className="museum-guide-link" href="/guides">{language === "zh" ? "切换导览" : "Switch guide"}</a>
+            <a className="museum-guide-link" href="/museum"><span aria-hidden="true">🐇</span> {language === "zh" ? "小德兔" : "Little De Rabbit"}</a>
             <div className="language-toggle" aria-label="Language">
               <button type="button" className={language === "en" ? "active" : ""} onClick={() => changeLanguage("en")} aria-pressed={language === "en"}>EN</button>
               <button type="button" className={language === "zh" ? "active" : ""} onClick={() => changeLanguage("zh")} aria-pressed={language === "zh"}>中文</button>
