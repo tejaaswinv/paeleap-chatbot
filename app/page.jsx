@@ -6,7 +6,7 @@ export default async function Home({ searchParams }) {
   const { persona, artifact } = await searchParams;
   const requested = Array.isArray(persona) ? persona[0] : persona;
   if (requested === MUSEUM_GUIDE_ID || (requested === undefined && artifact !== undefined)) {
-    return <div className="museum-experience"><MuseumChatShell initialPersonaId={MUSEUM_GUIDE_ID} /></div>;
+    return <div className="museum-experience"><MuseumChatShell /></div>;
   }
   return <ChatShell />;
 }

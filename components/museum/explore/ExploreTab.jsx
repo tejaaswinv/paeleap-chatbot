@@ -1,11 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "framer-motion";
 import { GlossyButton, GlossyCard } from "../ui/Glossy.jsx";
 import styles from "./ExploreTab.module.css";
 
+const RabbitPortrait = dynamic(() => import("./RabbitPortrait.jsx"), {
+  ssr: false, loading: () => <span aria-hidden="true">🐇</span>
+});
+
 /** All hall data and navigation callbacks come from the root catalogue/context. */
-export default function ExploreTab({ language = "en", halls, hallStatus, artifactId, onStartTour, onRetry }) {
+export default function ExploreTab({ language = "en", halls, hallStatus, artifactId, onStartTour, onAsk, onRetry }) {
   const zh = language === "zh";
   const reduced = useReducedMotion();
   const artifact = artifactId && halls.flatMap(hall => hall.artifacts || []).find(item => item.id === artifactId);
@@ -18,6 +23,14 @@ export default function ExploreTab({ language = "en", halls, hallStatus, artifac
       <h1 id="shared-artifact">{artifact.name[language]}</h1>
       <p>{artifact.description[language]}</p>
     </GlossyCard> : <section className={styles.hero} aria-labelledby="explore-welcome">
+      <div className={styles.rabbitCard}>
+        <div className={styles.rabbitPortrait} aria-hidden="true"><RabbitPortrait /></div>
+        <div>
+          <h2>{zh ? "认识小德兔" : "Meet Little De Rabbit"}</h2>
+          <p>{zh ? "你的德寿宫展品与故事导览伙伴。" : "Your guide to the exhibits and stories of Deshou Palace."}</p>
+          <GlossyButton variant="gold" onClick={onAsk}>{zh ? "问问小德兔" : "Ask Little De Rabbit"}</GlossyButton>
+        </div>
+      </div>
       <p className={styles.kicker}><span />{zh ? "南宋风雅 · 宫苑寻踪" : "A JOURNEY INTO SOUTHERN SONG ELEGANCE"}</p>
       <h1 id="explore-welcome">{zh ? <>欢迎来到<br /><em>德寿宫</em></> : <>Welcome to<br /><em>Deshou Palace</em></>}</h1>
       <p className={styles.subtitle}>{zh ? "循着一重檐影、一方庭院，走近南宋宫苑与临安生活的故事。" : "Beyond the eaves, a quieter world. Discover the courtyards, collections and stories of Southern Song Hangzhou."}</p>
@@ -32,8 +45,7 @@ export default function ExploreTab({ language = "en", halls, hallStatus, artifac
       {hallStatus === "error" && <GlossyCard className={styles.state} role="alert"><p>{zh ? "暂时无法加载展厅，请重试。" : "The halls could not be loaded. Please try again."}</p><GlossyButton onClick={onRetry}>{zh ? "重试" : "Retry"}</GlossyButton></GlossyCard>}
       {hallStatus === "empty" && <GlossyCard className={styles.state}>{zh ? "暂无已发布展厅，请稍后再来。" : "No halls are published yet. Please check back later."}</GlossyCard>}
       {hallStatus === "ready" && <div className={styles.grid}>
-        {halls.map((hall, index) => <GlossyCard as="article" key={hall.id} className={styles.hall}>
-          <div className={styles.cardTop}><span>{String(index + 1).padStart(2, "0")}</span><span aria-hidden="true">⌁</span></div>
+        {halls.map(hall => <GlossyCard as="article" key={hall.id} className={styles.hall}>
           <h3>{hall.name[language] || hall.name.en}</h3>
           <p>{hall.summary?.[language] || hall.summary?.en || (zh ? "跟随导览，了解这一展区的藏品与故事。" : "Follow the guide to discover the objects and stories of this exhibition zone.")}</p>
           <GlossyButton variant="gold" onClick={() => onStartTour(hall)}

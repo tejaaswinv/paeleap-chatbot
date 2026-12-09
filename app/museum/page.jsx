@@ -1,5 +1,4 @@
 import MuseumChatShell from "../../components/MuseumChatShell.jsx";
-import { MUSEUM_GUIDE_ID } from "../../lib/museum-guide.js";
 
 export const metadata = {
   title: "Little De Rabbit · Deshou Palace Museum",
@@ -7,5 +6,5 @@ export const metadata = {
 };
 
 export default function MuseumPage() {
-  return <div className="museum-experience"><MuseumChatShell initialPersonaId={MUSEUM_GUIDE_ID} /></div>;
+  return <div className="museum-experience"><MuseumChatShell /></div>;
 }
