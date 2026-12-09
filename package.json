@@ -39,5 +39,8 @@
     "@tailwindcss/postcss": "4.3.3",
     "@types/react": "^19.3.0",
     "tailwindcss": "4.3.3"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.1"
   }
 }

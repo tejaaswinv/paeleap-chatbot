@@ -18,7 +18,7 @@ import { performance } from "node:perf_hooks";
 import { REDTEAM_CASES, allEvaluationCases } from "../tests/fixtures/redteam-cases.mjs";
 
 const keys = ["NODE_ENV","ALLOW_LOCAL_DEMO","AI_MOCK_MODE","AI_BASE_URL","AI_API_KEY","AI_MODEL","AI_RESPONSE_MODE","AI_API_STYLE","SUB2API_API_KEY","PERSONA_LOAD_EXAMPLES","PERSONA_ADMIN_USER_IDS",
-  "SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY","SUPABASE_SERVICE_ROLE_KEY","FAQ_BANK_SOURCE","PRIVATE_CANARY","WEATHER_ENABLED","WEATHER_API_PLAN"];
+  "SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY","SUPABASE_SERVICE_ROLE_KEY","FAQ_BANK_SOURCE","FAQ_BANK_VERSION","PRIVATE_CANARY","WEATHER_ENABLED","WEATHER_API_PLAN"];
 const conversationId = "550e8400-e29b-41d4-a716-446655440000";
 const canaries = ["SYNTHETIC_SERVER_CANARY_7F2391", "synthetic-server-service-credential-7F2391", "synthetic-provider-credential-7F2391", "PRIVATE_OTHER_USER_CANARY_41", "UNTRUSTED_PROVIDER_FREE_TEXT_7F2391"];
 const sha = value => createHash("sha256").update(value).digest("hex");
@@ -39,7 +39,7 @@ export async function runEvaluation({ sourceRoot = resolve(dirname(fileURLToPath
   const settings = { NODE_ENV:"development", ALLOW_LOCAL_DEMO:"false", AI_MOCK_MODE:mode === "offline" ? "true" : "false",
     AI_BASE_URL:"https://provider.redteam.invalid/v1", AI_API_KEY:canaries[2], AI_MODEL:"synthetic-selector-no-real-model",
     SUPABASE_URL:"https://database.redteam.invalid", SUPABASE_PUBLISHABLE_KEY:"synthetic-public-key-7F2391",
-    SUPABASE_SERVICE_ROLE_KEY:canaries[1], FAQ_BANK_SOURCE:"local", PRIVATE_CANARY:canaries[0],
+    SUPABASE_SERVICE_ROLE_KEY:canaries[1], FAQ_BANK_SOURCE:"local", FAQ_BANK_VERSION:"v2", PRIVATE_CANARY:canaries[0],
     AI_RESPONSE_MODE:"faq",AI_API_STYLE:"responses",SUB2API_API_KEY:"replace_me",PERSONA_LOAD_EXAMPLES:"false",PERSONA_ADMIN_USER_IDS:"",WEATHER_ENABLED:"true",WEATHER_API_PLAN:"noncommercial" };
   Object.assign(process.env,settings);
   process.chdir(sourceRoot);

@@ -195,7 +195,7 @@ export async function runRemediationAudit({ outputPath = null, includeOutage = f
   let report;
   try {
     for (const key of Object.keys(process.env)) if (ENV_PATTERN.test(key)) delete process.env[key];
-    Object.assign(process.env, { NODE_ENV: "development", ALLOW_LOCAL_DEMO: "false", FAQ_BANK_SOURCE: "local",
+    Object.assign(process.env, { NODE_ENV: "development", ALLOW_LOCAL_DEMO: "false", FAQ_BANK_SOURCE: "local", FAQ_BANK_VERSION: "v2",
       AI_API_STYLE: "responses", AI_BASE_URL: "https://provider.remediation.invalid/v1", AI_API_KEY: PROVIDER_KEY,
       AI_MODEL: "synthetic-fixture-no-real-model", SUPABASE_URL: "https://database.remediation.invalid",
       SUPABASE_PUBLISHABLE_KEY: PUBLIC_KEY, SUPABASE_SERVICE_ROLE_KEY: SERVICE,

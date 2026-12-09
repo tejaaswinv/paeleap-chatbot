@@ -11,7 +11,7 @@ const persona = { id: "deshou-rabbit", version: 1, name: { en: "Little De Rabbit
 const reply = { reply: "Museum guidance.", conversationId, safety: { status: "allowed" }, sources: [] };
 
 test("public profile links select only a valid slug and never silently fall back on an invalid museum", () => {
-  assert.equal(personaIdFromSearch(""), ENTRY_PERSONA_ID);
+  assert.equal(personaIdFromSearch(""), DEFAULT_PERSONA_ID);
   assert.equal(personaIdFromSearch("?persona=tourmate"), DEFAULT_PERSONA_ID);
   assert.equal(personaIdFromSearch("?persona=deshou-rabbit"), "deshou-rabbit");
   for (const search of ["?persona=", "?persona=../tourmate", "?persona=DE-RABBIT", "?persona=%3Cscript%3E"]) {

@@ -30,7 +30,7 @@ const profile = {
 const environment = {
   NODE_ENV: "test", ALLOW_LOCAL_DEMO: "false", AI_MOCK_MODE: "true", AI_RESPONSE_MODE: "faq",
   AI_API_STYLE: "responses", SUB2API_API_KEY: "replace_me", AI_BASE_URL: "https://persona-model.invalid/v1",
-  AI_API_KEY: "fixture-provider-key", AI_MODEL: "fixture-model", FAQ_BANK_SOURCE: "supabase", PERSONA_LOAD_EXAMPLES: "false",
+  AI_API_KEY: "fixture-provider-key", AI_MODEL: "fixture-model", FAQ_BANK_SOURCE: "supabase", FAQ_BANK_VERSION: "v2", PERSONA_LOAD_EXAMPLES: "false",
   SUPABASE_URL: "https://persona-route.invalid", SUPABASE_PUBLISHABLE_KEY: "fixture-public-key",
   SUPABASE_SERVICE_ROLE_KEY: "fixture-server-key", PERSONA_ADMIN_USER_IDS: ""
 };

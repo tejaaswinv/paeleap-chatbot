@@ -14,7 +14,7 @@ import { assessDialogue } from "../../../lib/ai/dialogue-assessment.js";
 import { emotionOpening, questionAfterEmotion } from "../../../lib/ai/emotion.js";
 import { preferenceCommand, preferenceReply } from "../../../lib/ai/preference-memory.js";
 import { selectFaq, sanitizeFaqHistory } from "../../../lib/ai/provider.js";
-import { getFaqBank } from "../../../lib/db/faq.js";
+import { getFaqBank, isExpandedFaqQuestion } from "../../../lib/db/faq.js";
 import { tourismOnlyReply, matchFaqOffline } from "../../../lib/tourism/faq-matching.js";
 import { authenticate, ensureConversation, getRecentMessages, storeExchange, consumeQuota, updateTravelPreferences } from "../../../lib/db/supabase.js";
 import { localDemoEnabled, mockAiEnabled, travelPreferencesEnabled } from "../../../lib/config.js";
@@ -212,14 +212,17 @@ export async function POST(request) {
       process.env.AI_CHAT_MODE === "generative";
     const expandedGeneration = !demo && !mockAiEnabled() && persona.id === DEFAULT_PERSONA_ID &&
       process.env.AI_RESPONSE_MODE === "generated";
-    const personaIdentity = !file && classified.status === "allowed" && persona.id !== DEFAULT_PERSONA_ID && isPersonaIdentityQuestion(body.message);
-    const social = !file && classified.status === "allowed" && !personaIdentity && !generativeTourMate
+    const publishedQuestion = persona.id === DEFAULT_PERSONA_ID && isExpandedFaqQuestion(body.message);
+    const weatherRequested = !file && !publishedQuestion && classified.status === "allowed" &&
+      (isWeatherRequest(body.message) || isWeatherFollowup(body.message, history));
+    const personaIdentity = !file && classified.status === "allowed" && (persona.id !== DEFAULT_PERSONA_ID || expandedGeneration) && isPersonaIdentityQuestion(body.message);
+    const social = !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && !personaIdentity && !generativeTourMate
       ? socialReply(body.message.trim(), language, persona) : null;
-    const scam = !file && classified.status === "allowed" && !personaIdentity && !social
+    const scam = !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && !personaIdentity && !social
       ? scamPreventionReply(body.message.trim(), language) : null;
-    const quickToolId = !file && classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
+    const quickToolId = !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
       !personaIdentity && !social && !scam ? matchTravelTool(body.message.trim()) : null;
-    const followup = !file && classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
+    const followup = !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && persona.id === DEFAULT_PERSONA_ID &&
       !personaIdentity && !social && !scam && !quickToolId && !generativeTourMate
       ? (resolveConfirmation(body.message.trim(), history, language) || resolveTravelFollowup(body.message.trim(), history, language)) : null;
     if (file && classified.status === 'allowed') {
@@ -283,7 +286,7 @@ export async function POST(request) {
       verified={reply:identified.reply,status:identified.status};
       generationUsed=true;generationMode=identified.mode;generationSources=identified.sources;
       analyticsRecordIds=identified.recordIds||[];
-    } else if (classified.status === "allowed" && (isWeatherRequest(body.message) || isWeatherFollowup(body.message, history))) {
+    } else if (weatherRequested) {
       // The tool runs only after Auth, quota, ownership and input/persona checks.
       // Museum profiles cannot use global city weather to escape venue scope.
       const weather = persona.id === DEFAULT_PERSONA_ID ? await getWeatherReply({ message: body.message, history, language })
@@ -294,7 +297,7 @@ export async function POST(request) {
     } else if (classified.status === "allowed") {
       const faqs = persona.id === DEFAULT_PERSONA_ID ? await getFaqBank() : persona.knowledge;
       const planningRecords = persona.id === DEFAULT_PERSONA_ID ? reviewedPlanningRecords(body.message, faqs) : [];
-      if (!generativeTourMate && !expandedGeneration && planningRecords.length) {
+      if (!generativeTourMate && !expandedGeneration && !publishedQuestion && planningRecords.length) {
         verified = { reply: renderEvidenceReply(planningRecords, language, persona), status: "allowed" };
         generationUsed = true;
         generationMode = "curated_evidence";
@@ -320,6 +323,22 @@ export async function POST(request) {
           providerDegraded = true;
           providerErrorCode = aiFailureCode(error);
           trace.degraded(generativeTourMate ? "tourism_generation" : "evidence_selection", providerErrorCode);
+        }
+      }
+      if (expandedGeneration && providerDegraded) {
+        const message = body.message.trim();
+        const safeHistory = sanitizeFaqHistory(history);
+        const match = matchFaqOffline(message, faqs, safeHistory);
+        const records = match
+          ? faqs.filter(record => record.id === match.faqId)
+          : isBroadTransportQuestion(message) ? retrieveAnswerReferences(message, faqs, safeHistory).slice(0, 3) : [];
+        if (records.length) {
+          const notice = language === "zh" ? "AI生成服务暂时不可用，以下是知识库中的参考信息：" :
+            "AI generation is temporarily unavailable. Here is guidance from the knowledge bank:";
+          verified = { reply: notice + "\n\n" + renderEvidenceReply(records, language), status: "allowed" };
+          generationUsed = true;
+          generationMode = "curated_faq_fallback";
+          generationSources = [...new Map(records.flatMap(record => record.sources || []).map(source => [source.url, source])).values()];
         }
       }
       if (!generationUsed) {
