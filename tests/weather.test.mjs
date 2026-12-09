@@ -297,7 +297,7 @@ test("museum personas cannot invoke the global city weather tool", async t => {
 
 test("weather follow-ups stay on the controlled path through the authenticated API", async t => {
   const fixture = apiFixture(t, { history: [{ role: "assistant", content: "Data: Open-Meteo — https://open-meteo.com/" }] });
-  const response = await POST(apiRequest("What about tomorrow?"));
+  const response = await POST(apiRequest("What about tomorrow?", true, { conversationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }));
   const body = await response.json();
   assert.equal(body.ai.mode, "weather_clarification"); assert.match(body.reply, /city in China/);
   assert.ok(fixture.calls.every(path => path.startsWith("db-weather.invalid")));

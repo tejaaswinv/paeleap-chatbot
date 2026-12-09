@@ -213,7 +213,8 @@ export async function POST(request) {
     const expandedGeneration = !demo && !mockAiEnabled() && persona.id === DEFAULT_PERSONA_ID &&
       process.env.AI_RESPONSE_MODE === "generated";
     const publishedQuestion = persona.id === DEFAULT_PERSONA_ID && isExpandedFaqQuestion(body.message);
-    const weatherRequested = !file && !publishedQuestion && classified.status === "allowed" &&
+    const weatherRequested = (process.env.NODE_ENV !== "production" || process.env.WEATHER_ENABLED === "true") &&
+      !file && !publishedQuestion && classified.status === "allowed" &&
       (isWeatherRequest(body.message) || isWeatherFollowup(body.message, history));
     const personaIdentity = !file && classified.status === "allowed" && (persona.id !== DEFAULT_PERSONA_ID || expandedGeneration) && isPersonaIdentityQuestion(body.message);
     const social = !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && !personaIdentity && !generativeTourMate
@@ -367,7 +368,7 @@ export async function POST(request) {
       }
     }
     const status = verified.status;
-    if (status === "allowed" && !file && !personaIdentity && !social && !scam && !quickToolId && persona.id === DEFAULT_PERSONA_ID) {
+    if (status === "allowed" && !file && !publishedQuestion && !personaIdentity && !social && !scam && !quickToolId && persona.id === DEFAULT_PERSONA_ID) {
       const opening = emotionOpening(assessment.emotion, language);
       if (opening && verified.reply.length + opening.length + 2 <= 6000) {
         verified.reply = opening + "\n\n" + verified.reply;
