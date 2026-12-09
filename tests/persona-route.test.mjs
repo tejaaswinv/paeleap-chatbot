@@ -11,7 +11,9 @@ const actor = "7a072cf3-8412-4a66-a7d2-37859b8e0418";
 const conversationId = "bdc5807d-09c5-4842-98ac-645ce927845f";
 const sample = JSON.parse(await readFile(new URL("../examples/personas/little-de-rabbit.json", import.meta.url), "utf8"));
 const profile = {
-  ...sample, venue: { en: "De Shou Palace", zh: "德寿宫" },
+  // A separate profile continues to exercise the generic evidence-selector path.
+  // The live Little De Rabbit prose path is covered in deshou-museum.test.mjs.
+  ...sample, id: "reviewed-palace", venue: { en: "De Shou Palace", zh: "德寿宫" },
   knowledge: [
     { id: "MUSEUM_GUIDE", question_en: "What is the De Shou Palace companion service?", question_zh: "德寿宫伙伴服务是什么？",
       answer_en: "I am Little De Rabbit, the administrator-configured exhibition companion for De Shou Palace.",
@@ -28,7 +30,7 @@ const profile = {
 const environment = {
   NODE_ENV: "test", ALLOW_LOCAL_DEMO: "false", AI_MOCK_MODE: "true", AI_RESPONSE_MODE: "faq",
   AI_API_STYLE: "responses", SUB2API_API_KEY: "replace_me", AI_BASE_URL: "https://persona-model.invalid/v1",
-  AI_API_KEY: "fixture-provider-key", AI_MODEL: "fixture-model", FAQ_BANK_SOURCE: "supabase", PERSONA_LOAD_EXAMPLES: "false",
+  AI_API_KEY: "fixture-provider-key", AI_MODEL: "fixture-model", FAQ_BANK_SOURCE: "supabase", FAQ_BANK_VERSION: "v2", PERSONA_LOAD_EXAMPLES: "false",
   SUPABASE_URL: "https://persona-route.invalid", SUPABASE_PUBLISHABLE_KEY: "fixture-public-key",
   SUPABASE_SERVICE_ROLE_KEY: "fixture-server-key", PERSONA_ADMIN_USER_IDS: ""
 };
@@ -83,9 +85,10 @@ function services(t, options = {}) {
       const selected = url.searchParams.get("persona_id");
       return Response.json(selected === `eq.${published.id}` && !options.missingProfile ? [{ payload: published }] : []);
     }
-    if (url.pathname === "/rest/v1/tourism_faq") {
+    if (url.pathname === "/rest/v1/tourism_faq_v2") {
       assert.equal(headers.get("authorization"), "Bearer fixture-server-key");
-      return Response.json(CHINA_TOURISM_FAQS);
+      const offset=Number(url.searchParams.get("offset")||0);
+      return Response.json(CHINA_TOURISM_FAQS.slice(offset,offset+500));
     }
     if (url.pathname === "/rest/v1/conversations") {
       assert.equal(headers.get("authorization"), "Bearer fixture-user-token");
@@ -138,13 +141,13 @@ test("custom persona generic knowledge IDs work through the actual route with fi
     assert.equal(payload.ai.mode, "curated_faq");
   }
   assert.equal(modelCalls(calls).length, 0);
-  assert.equal(calls.some((call) => call.url.pathname === "/rest/v1/tourism_faq"), false);
+  assert.equal(calls.some((call) => call.url.pathname === "/rest/v1/tourism_faq_v2"), false);
 });
 
 test("default persona retains every canonical answer from the 100-record bank in both languages", async (t) => {
   configure(t);
   const calls = services(t, { boundId: "tourmate", boundVersion: 1 });
-  assert.equal(CHINA_TOURISM_FAQS.length, 100);
+  assert.equal(CHINA_TOURISM_FAQS.length, 1000);
   for (const faq of CHINA_TOURISM_FAQS) for (const language of ["en", "zh"]) {
     const response = await POST(request({ personaId: "tourmate", message: faq[`question_${language}`], language }));
     const payload = await response.json();
@@ -361,5 +364,5 @@ test("exact identity questions use only the published greeting without knowledge
     assert.deepEqual(payload.sources, []);
   }
   assert.equal(modelCalls(calls).length, 0);
-  assert.equal(calls.some((call) => call.url.pathname === "/rest/v1/tourism_faq"), false);
+  assert.equal(calls.some((call) => call.url.pathname === "/rest/v1/tourism_faq_v2"), false);
 });

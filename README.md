@@ -12,6 +12,12 @@ A bilingual Next.js application with a responsive chat interface, a local SQLite
 
 See the [ten-week delivery and evidence index](docs/deliverables/README.md) for safety, memory, study materials and handover.
 
+The travel guide is available at `/`, the Deshou Palace guide at `/museum`, and the guide selector at `/guides`. The previous museum query links still work. The museum package must be published before the authenticated guide can load.
+
+- [Deshou Palace guide and published knowledge](docs/deshou-museum.md)
+- [Museum rollout and configuration](docs/MUSEUM-DEPLOYMENT.md)
+- [Expanded bilingual travel knowledge](docs/CHINA-TRAVEL-KNOWLEDGE.md)
+
 ## Local setup
 
 Requires Node.js 22.13 or newer, including built-in `node:sqlite` support.

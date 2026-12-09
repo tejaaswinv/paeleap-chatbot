@@ -7,6 +7,8 @@ import SmartTripPlanner from "./SmartTripPlanner.jsx";
 import TravelToolkit from "./TravelToolkit.jsx";
 import ChinaLandscape from "./ChinaLandscape.jsx";
 import useTripHistory from "./useTripHistory.js";
+import AttachmentPicker from "./AttachmentPicker.jsx";
+import { attachmentPrompt, attachmentTranscript, MAX_ATTACHMENT_MESSAGE } from "../lib/attachments/shared.js";
 import { getSupabaseBrowserClient } from "../lib/client/supabase.js";
 import { localHistoryForRequest } from "../lib/client/trips.js";
 import { travelRefinementActions, downloadableTravelPlan, formatTravelPlanDownload } from "../lib/client/travel-actions.js";
@@ -279,6 +281,8 @@ export default function ChatShell() {
   const pinnedToBottomRef = useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [toolsExpanded, setToolsExpanded] = useState(false);
+  const [attachments, setAttachments] = useState({});
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
   const textareaRef = useRef(null);
   const requestsRef = useRef(new Map());
   const sidebarRef = useRef(null);
@@ -379,6 +383,11 @@ export default function ChatShell() {
   const chatIdentity = !personaReady ? null : demoMode ? "demo" : session?.user?.id || null;
   const history = useTripHistory(chatIdentity, authClient, personaId || DEFAULT_PERSONA_ID);
   const { trips, activeTrip } = history;
+  const attachmentKey = activeTrip ? `${chatIdentity}:${activeTrip.id}` : null;
+  const attachmentEnabled = service.data?.attachmentsConfigured === true && persona?.id === DEFAULT_PERSONA_ID;
+  const attachment = attachmentEnabled && attachmentKey ? attachments[attachmentKey] : null;
+  const messageLimit = attachment ? MAX_ATTACHMENT_MESSAGE : MAX_MESSAGE_LENGTH;
+  useEffect(() => setAttachments({}), [chatIdentity, personaId]);
   const messages = activeTrip?.messages || [];
   const refinementActions = travelRefinementActions(messages, language);
   const exportablePlan = downloadableTravelPlan(messages);
@@ -585,8 +594,15 @@ export default function ChatShell() {
 
   async function submitMessage(event) {
     event.preventDefault();
-    const message = draft.trim();
-    if (!personaReady || !activeTrip || historyUnavailable || !message || pending || requestsRef.current.has(activeTrip.id) || message.length > MAX_MESSAGE_LENGTH) return;
+    const message = attachment ? attachmentPrompt(draft, language, personaId) : draft.trim();
+    if (!personaReady || !activeTrip || historyUnavailable || !message || pending || attachmentBusy ||
+        requestsRef.current.has(activeTrip.id) || message.length > messageLimit) return;
+    const userContent = attachment ? attachmentTranscript(message, attachment.name, language, personaId) : message;
+    if (attachment) setAttachments(current => {
+      const next = { ...current };
+      delete next[attachmentKey];
+      return next;
+    });
     const tripId = activeTrip.id;
     const conversationId = activeTrip.conversationId;
     const previousMessages = activeTrip.messages;
@@ -596,8 +612,8 @@ export default function ChatShell() {
     resetComposerHeight();
     const createdAt = new Date().toISOString();
     history.updateTrip(tripId, (trip) => ({ ...trip, draft: "", error: "", pending: true,
-      title: trip.title || message.slice(0, 80), updatedAt: createdAt,
-      messages: [...trip.messages, { id: makeMessageId("user"), role: "user", content: message, createdAt }] }));
+      title: trip.title || (attachment ? (language === "zh" ? "附件" : "Attachment") : message.slice(0, 80)), updatedAt: createdAt,
+      messages: [...trip.messages, { id: makeMessageId("user"), role: "user", content: userContent, createdAt }] }));
 
     const controller = new AbortController();
     requestsRef.current.set(tripId, controller);
@@ -618,14 +634,26 @@ export default function ChatShell() {
           throw sessionError;
         }
       }
-      const headers = { "Content-Type": "application/json" };
+      const headers = attachment ? {} : { "Content-Type": "application/json" };
       if (token) headers.Authorization = `Bearer ${token}`;
       controller.signal.throwIfAborted();
+      const input = buildChatBody({ message, conversationId, language, personaId });
+      let payloadBody;
+      if (attachment) {
+        const form = new FormData();
+        form.set("file", attachment);
+        form.set("message", draft.trim());
+        form.set("language", language);
+        form.set("personaId", personaId);
+        if (conversationId) form.set("conversationId", conversationId);
+        payloadBody = form;
+      } else {
+        payloadBody = JSON.stringify({ ...input, ...(demoMode ? { history: localHistoryForRequest(previousMessages) } : {}) });
+      }
       const response = await fetch("/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ ...buildChatBody({ message, conversationId, language, personaId }),
-          ...(demoMode ? { history: localHistoryForRequest(previousMessages) } : {}) }),
+        body: payloadBody,
         signal: controller.signal
       });
       const payload = await response.json().catch(() => ({}));
@@ -757,6 +785,7 @@ export default function ChatShell() {
           <div className="service-pill"><span className={`status-dot ${service.state}`} />{statusLabel}</div>
           {persona && persona.id !== DEFAULT_PERSONA_ID && <span className="profile-identity" title={`${t.profileVersion} ${persona.version}`}>{personaName}</span>}
           <div className="topbar-actions">
+            <a className="museum-guide-link" href="/guides">{language === "zh" ? "切换导览" : "Switch guide"}</a>
             <div className="language-toggle" aria-label="Language">
               <button type="button" className={language === "en" ? "active" : ""} onClick={() => changeLanguage("en")} aria-pressed={language === "en"}>EN</button>
               <button type="button" className={language === "zh" ? "active" : ""} onClick={() => changeLanguage("zh")} aria-pressed={language === "zh"}>中文</button>
@@ -952,15 +981,20 @@ export default function ChatShell() {
               )}
               <form className="composer" onSubmit={submitMessage}>
                 <label className="sr-only" htmlFor="chat-message">{language === "zh" ? `询问${personaName}` : `Ask ${personaName}`}</label>
-                <textarea id="chat-message" ref={textareaRef} rows="1" maxLength={MAX_MESSAGE_LENGTH}
+                <textarea id="chat-message" ref={textareaRef} rows="1" maxLength={messageLimit}
                   placeholder={persona?.id === DEFAULT_PERSONA_ID ? t.placeholder : language === "zh" ? `向${personaName}询问场馆相关问题…` : `Ask ${personaName} about this venue…`} value={draft} onChange={(event) => setDraft(event.target.value)}
                   onInput={resizeTextarea} onKeyDown={onComposerKeyDown} disabled={!personaReady || pending || historyUnavailable} />
                 <div className="composer-bottom">
-                  <span className={`character-count ${draft.length > 1350 ? "near-limit" : ""}`}>{draft.length}/{MAX_MESSAGE_LENGTH}</span>
+                  {attachmentEnabled && attachmentKey && (
+                    <AttachmentPicker key={attachmentKey} file={attachment} language={language}
+                      disabled={pending || attachmentBusy || historyUnavailable} onBusy={setAttachmentBusy} onError={setError}
+                      onChange={file => setAttachments(current => ({ ...current, [attachmentKey]: file }))} />
+                  )}
+                  <span className={`character-count ${draft.length > 1350 ? "near-limit" : ""}`}>{draft.length}/{messageLimit}</span>
                   {pending ? (
                     <button className="send-button stop-button" type="button" onClick={stopResponse} aria-label={t.stop}><Icon name="stop" size={18} /></button>
                   ) : (
-                    <button className="send-button" type="submit" disabled={!personaReady || !draft.trim() || historyUnavailable} aria-label={t.send}><Icon name="send" size={18} /></button>
+                    <button className="send-button" type="submit" disabled={!personaReady || (!draft.trim() && !attachment) || historyUnavailable || attachmentBusy} aria-label={t.send}><Icon name="send" size={18} /></button>
                   )}
                 </div>
               </form>

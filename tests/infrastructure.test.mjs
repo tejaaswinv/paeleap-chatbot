@@ -4,7 +4,7 @@ import { createSingleFlightCache } from "../lib/infra/single-flight-cache.js";
 import { createChatTrace } from "../lib/infra/chat-telemetry.js";
 import { remainingProviderBudget, providerAttemptSignal } from "../lib/infra/provider-deadline.js";
 import { getFaqBank } from "../lib/db/faq.js";
-import { CHINA_TOURISM_FAQS } from "../data/china-tourism-faq.js";
+import { LEGACY_TOURISM_FAQS as CHINA_TOURISM_FAQS } from "../data/china-tourism-faq.js";
 import { POST } from "../app/api/chat/route.js";
 
 test("coalesces simultaneous reads, hits fresh cache, expires and reloads", async () => {

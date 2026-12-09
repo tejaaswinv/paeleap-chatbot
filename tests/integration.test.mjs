@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../app/api/chat/route.js";
 import { GET } from "../app/api/status/route.js";
-import { CHINA_TOURISM_FAQS } from "../data/china-tourism-faq.js";
+import { LEGACY_TOURISM_FAQS as CHINA_TOURISM_FAQS } from "../data/china-tourism-faq.js";
 
 const id = "550e8400-e29b-41d4-a716-446655440000";
 const keys = ["NODE_ENV", "ALLOW_LOCAL_DEMO", "AI_MOCK_MODE", "AI_RESPONSE_MODE", "AI_CHAT_MODE", "AI_API_STYLE", "SUB2API_API_KEY", "AI_BASE_URL", "AI_API_KEY", "AI_MODEL",
@@ -179,7 +179,7 @@ test("AI selects an ID but only its exact stored answer reaches the client and h
 
 test("AI null, unknown ID and low confidence all return the tourism-only prompt", async (t) => {
   configure(t, { AI_MOCK_MODE: "false" });
-  for (const reply of ['{"faqId":null,"confidence":0}', '{"faqId":"CN999","confidence":1}', '{"faqId":"CN061","confidence":0.3}']) {
+  for (const reply of ['{"faqId":null,"confidence":0}', '{"faqId":"CN9999","confidence":1}', '{"faqId":"CN061","confidence":0.3}']) {
     const calls = services(t, { reply });
     const data = await (await POST(request())).json();
     assert.equal(data.safety.status, "redirected");
