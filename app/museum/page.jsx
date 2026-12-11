@@ -1,10 +1,8 @@
-import MuseumChatShell from "../../components/MuseumChatShell.jsx";
-
-export const metadata = {
-  title: "Little De Rabbit · Deshou Palace Museum",
-  description: "Explore Deshou Palace with the bilingual museum guide."
-};
-
-export default function MuseumPage() {
-  return <div className="museum-experience"><MuseumChatShell /></div>;
+import { redirect } from "next/navigation";
+export default async function MuseumPage({ searchParams }) {
+  const { artifact } = await searchParams;
+  const url = new URL("https://paeleap-chatbot-test.vercel.app/?persona=little-de-rabbit");
+  const exhibit = Array.isArray(artifact) ? artifact[0] : artifact;
+  if (exhibit) url.searchParams.set("artifact", exhibit);
+  redirect(url.toString());
 }

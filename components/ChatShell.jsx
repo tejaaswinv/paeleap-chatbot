@@ -702,7 +702,7 @@ export default function ChatShell() {
           <div className="service-pill"><span className={`status-dot ${service.state}`} />{statusLabel}</div>
           {persona && persona.id !== DEFAULT_PERSONA_ID && <span className="profile-identity" title={`${t.profileVersion} ${persona.version}`}>{personaName}</span>}
           <div className="topbar-actions">
-            <a className="museum-guide-link" href="/museum"><span aria-hidden="true">🐇</span> {language === "zh" ? "小德兔" : "Little De Rabbit"}</a>
+            <a className="museum-guide-link" href="/"><span aria-hidden="true">←</span> {language === "zh" ? "切换导览" : "Switch guide"}</a>
             <div className="language-toggle" aria-label="Language">
               <button type="button" className={language === "en" ? "active" : ""} onClick={() => changeLanguage("en")} aria-pressed={language === "en"}>EN</button>
               <button type="button" className={language === "zh" ? "active" : ""} onClick={() => changeLanguage("zh")} aria-pressed={language === "zh"}>中文</button>
