@@ -1,5 +1,6 @@
 import { getPlanningReferences } from '../../../lib/db/planning.js';
 import { DESHOU_PERSONA_ID, generateMuseumAnswer } from "../../../lib/ai/museum.js";
+import { museumVisitorReply, museumResponseLanguage } from "../../../lib/ai/museum-visitor.js";
 import { generateTourismAnswer, retrieveAnswerReferences, isBroadTransportQuestion } from "../../../lib/ai/answer.js";
 import { isPersonaIdentityQuestion, personaIdentityReply } from "../../../lib/personas/identity.js";
 import { isWeatherRequest, isWeatherFollowup, getWeatherReply } from "../../../lib/weather.js";
@@ -116,8 +117,9 @@ export async function POST(request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return respond({ error: "Invalid payload" }, 400);
     if ('attachment' in body || 'file' in body) return respond({error:'Attachments require multipart upload'},400);
 
-    const language = body.language === "zh" ? "zh" : body.language === "en" || body.language == null ? "en" : null;
-    if (!language) return respond({ error: "Language must be en or zh" }, 400);
+    const interfaceLanguage = body.language === "zh" ? "zh" : body.language === "en" || body.language == null ? "en" : null;
+    if (!interfaceLanguage) return respond({ error: "Language must be en or zh" }, 400);
+    const language = body.personaId === DESHOU_PERSONA_ID ? museumResponseLanguage(body.message, interfaceLanguage) : interfaceLanguage;
     if (file) {
       if (body.message != null && (typeof body.message !== 'string' || body.message.length > MAX_ATTACHMENT_MESSAGE)) return respond({error:'Attachment message is too long'},400);
       body.message = attachmentPrompt(body.message, language, body.personaId);
@@ -217,7 +219,8 @@ export async function POST(request) {
       !file && !publishedQuestion && classified.status === "allowed" &&
       (isWeatherRequest(body.message) || isWeatherFollowup(body.message, history));
     const personaIdentity = !file && classified.status === "allowed" && (persona.id !== DEFAULT_PERSONA_ID || expandedGeneration) && isPersonaIdentityQuestion(body.message);
-    const social = !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && !personaIdentity && !generativeTourMate
+    const museumVisitor = !file && persona.id === DESHOU_PERSONA_ID && classified.status === "allowed" && !personaIdentity ? museumVisitorReply(body.message, language, history) : null;
+    const social = !museumVisitor && !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && !personaIdentity && !generativeTourMate
       ? socialReply(body.message.trim(), language, persona) : null;
     const scam = !file && !publishedQuestion && !weatherRequested && classified.status === "allowed" && !personaIdentity && !social
       ? scamPreventionReply(body.message.trim(), language) : null;
@@ -241,6 +244,8 @@ export async function POST(request) {
     } else if (personaIdentity) {
       // Identity is public administrator data, never a visitor/model-authored role.
       verified = { reply: personaIdentityReply(persona, language), status: "allowed" };
+    } else if (museumVisitor) {
+      verified = { reply: museumVisitor, status: "allowed" };
     } else if (social) {
       // Standalone greetings and short social turns need no fact retrieval.
       // Safety classification ran first, and the server owns the response.

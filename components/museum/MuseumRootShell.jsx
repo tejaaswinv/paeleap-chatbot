@@ -9,6 +9,7 @@ import SavedTab from "./SavedTab.jsx";
 import AskTab from "./AskTab.jsx";
 import ExploreTab from "./explore/ExploreTab.jsx";
 import TourTab from "./tour/TourTab.jsx";
+import { useSavedExhibits } from "./useSavedExhibits.js";
 import { GlossyButton, GlossyCard } from "./ui/Glossy.jsx";
 import styles from "./MuseumRootShell.module.css";
 
@@ -33,19 +34,16 @@ export function useMuseumShell() {
 }
 
 /** Owns shared museum state. Future tab components consume useMuseumShell(). */
-function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthenticated = false, museumTitle, chatProps }) {
+function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthenticated = false, museumTitle, chatProps, authClient }) {
   const auth = useMuseumAuth();
+  const bookmarks = useSavedExhibits(authClient, auth.user?.id);
   const [activeTab, changeTab] = useState("Explore");
-  const setActiveTab = tab => {
-    if (tab === "Explore" || tab === "Tour") changeTab(tab);
-    else auth.request(() => changeTab(tab));
-  };
+  const setActiveTab = tab => tab === "Explore" ? changeTab(tab) : auth.request(() => changeTab(tab));
   useEffect(() => { if (!auth.user) { changeTab("Explore"); setDisplayedTab("Explore"); } }, [auth.user]);
   const [displayedTab, setDisplayedTab] = useState("Explore");
   const [selectedHall, setSelectedHall] = useState(null);
   const [halls, setHalls] = useState([]);
   const [artifactId, setArtifactId] = useState(null);
-  const [saved, setSaved] = useState([]);
   const [hallStatus, setHallStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
@@ -61,20 +59,8 @@ function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthentic
   const switching = activeTab !== displayedTab;
   useEffect(() => {
     setArtifactId(new URLSearchParams(window.location.search).get("artifact"));
-    try {
-      const stored = JSON.parse(localStorage.getItem("deshou-guide-v1") || "{}");
-      if (Array.isArray(stored.saved)) setSaved(stored.saved.filter(id => typeof id === "string"));
-    } catch { /* The guide also works without local storage. */ }
   }, []);
 
-  function toggleSaved(id) {
-    const next = saved.includes(id) ? saved.filter(item => item !== id) : [...saved, id];
-    setSaved(next);
-    try {
-      const stored = JSON.parse(localStorage.getItem("deshou-guide-v1") || "{}");
-      localStorage.setItem("deshou-guide-v1", JSON.stringify({ ...stored, saved: next }));
-    } catch { /* The bookmark remains available for this visit. */ }
-  }
   useEffect(() => {
     if (!switching) return;
     const timer = window.setTimeout(() => {
@@ -139,9 +125,11 @@ function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthentic
   function startTour(hall) {
     const published = halls.find(item => item.id === hall.id);
     if (!published) return;
-    focusTour.current = true;
-    setSelectedHall(published);
-    changeTab("Tour");
+    auth.request(() => {
+      focusTour.current = true;
+      setSelectedHall(published);
+      changeTab("Tour");
+    });
   }
 
   return <MuseumShellContext.Provider value={context}>
@@ -153,16 +141,21 @@ function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthentic
       {displayedTab === "Ask" && !reduced && <div className={styles.tourScene} aria-hidden="true"><AskBackgroundScene /></div>}
       </motion.div>
       <GlossyCard as="header" className={styles.header}>
-        <a className={styles.brand} href="/" aria-label={zh ? "返回 TourMate 首页" : "Return to TourMate home"}>
+        <a className={styles.brand} href="/?persona=little-de-rabbit" aria-label={zh ? "德寿宫博物馆首页" : "Deshou Palace museum home"}>
           <MuseumWordmark />
           <span><span className={styles.eyebrow}>{zh ? "南宋 · 杭州" : "SOUTHERN SONG · HANGZHOU"}</span>
             <span className={styles.museumTitle}>{museumTitle || (zh ? "南宋德寿宫遗址博物馆" : "Deshou Palace Ruins Museum")}</span></span>
         </a>
         <div className={styles.actions}>
-          <a href="/" className={styles.homeLink}><span aria-hidden="true">←</span> {zh ? "首页" : "Home"}</a>
-          <div className={styles.languages} role="group" aria-label={zh ? "语言" : "Language"}>
-            <GlossyButton aria-pressed={!zh} onClick={() => onLanguageChange?.("en")}>EN</GlossyButton>
-            <GlossyButton aria-pressed={zh} onClick={() => onLanguageChange?.("zh")}>中文</GlossyButton>
+          <div className={styles.guideControls}>
+            <a className={styles.guideLink} href="/">
+              <span aria-hidden="true">←</span>
+              {zh ? "切换导览" : "Switch guide"}
+            </a>
+            <div className={styles.languages} role="group" aria-label={zh ? "语言" : "Language"}>
+              <GlossyButton aria-pressed={!zh} onClick={() => onLanguageChange?.("en")}>EN</GlossyButton>
+              <GlossyButton aria-pressed={zh} onClick={() => onLanguageChange?.("zh")}>中文</GlossyButton>
+            </div>
           </div>
           <ProfileControl />
         </div>
@@ -187,7 +180,7 @@ function MuseumShell({ language = "en", onLanguageChange, onSignOut, isAuthentic
 
         {TABS.map(tab => <motion.section key={tab} role="tabpanel" id={`${id}-${tab}-panel`}
           aria-labelledby={`${id}-${tab}`} hidden={displayedTab !== tab} initial={false} animate={{opacity:switching ? 0 : 1,filter: switching && !reduced ? "blur(5px)" : "blur(0px)"}} transition={{duration: reduced ? 0 : .18}} tabIndex={0} className={`${styles.panel} ${styles.explorePanel}`}>
-          {displayedTab === tab && (tab === "Explore" ? <ExploreTab language={language} halls={halls} hallStatus={hallStatus} artifactId={artifactId} onStartTour={startTour} onAsk={() => setActiveTab("Ask")} onRetry={() => setAttempt(value => value + 1)} /> : tab === "Ask" ? <AskTab {...chatProps} language={language} /> : tab === "Tour" ? <TourTab hall={selectedHall} halls={halls} language={language} sceneHost={tourSceneHost} onSelectHall={context.setSelectedHall} saved={saved} onToggleSaved={toggleSaved} /> : <SavedTab halls={halls} saved={saved} language={language} />)}
+          {displayedTab === tab && (tab === "Explore" ? <ExploreTab language={language} halls={halls} hallStatus={hallStatus} artifactId={artifactId} onStartTour={startTour} onRetry={() => setAttempt(value => value + 1)} /> : tab === "Ask" ? <AskTab {...chatProps} language={language} /> : tab === "Tour" ? <TourTab hall={selectedHall} halls={halls} language={language} sceneHost={tourSceneHost} onSelectHall={context.setSelectedHall} bookmarks={bookmarks} /> : <SavedTab halls={halls} hallStatus={hallStatus} onRetryCatalogue={() => setAttempt(value => value + 1)} bookmarks={bookmarks} language={language} />)}
         </motion.section>)}
       </main>
 
@@ -213,14 +206,14 @@ export function MuseumEntryStatus({ language, failed, onRetry }) {
     <div className={styles.atmosphere} aria-hidden="true" />
     <GlossyCard className={styles.entryCard}>
       <MuseumWordmark />
-      <h1>{zh ? "小德兔" : "Little De Rabbit"}</h1>
-      <a href="/" className={styles.homeLink}><span aria-hidden="true">←</span> {zh ? "首页" : "Home"}</a>
+      <h1>{zh ? "德寿宫" : "Deshou Palace"}</h1>
       {failed ? <>
         <p role="alert">{zh ? "小德兔导览暂不可用。" : "The Little De Rabbit guide is temporarily unavailable."}</p>
         <GlossyButton onClick={onRetry}>{zh ? "重试" : "Try again"}</GlossyButton>
       </> : <p role="status">{zh ? "正在准备小德兔导览…" : "Preparing the Little De Rabbit guide…"}</p>}
+      <a className={styles.guideLink} href="/"><span aria-hidden="true">←</span> {zh ? "切换导览" : "Switch guide"}</a>
     </GlossyCard>
   </main>;
 }
 
-export default function MuseumRootShell({session,authClient,...props}) { return <AuthProvider session={session} client={authClient} onSignOut={props.onSignOut}><MuseumShell {...props}/></AuthProvider>; }
+export default function MuseumRootShell({session,authClient,...props}) { return <AuthProvider session={session} client={authClient} onSignOut={props.onSignOut}><MuseumShell {...props} authClient={authClient}/></AuthProvider>; }
