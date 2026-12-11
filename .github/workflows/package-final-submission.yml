@@ -1,0 +1,39 @@
+name: Package final submission
+on:
+  push:
+    branches: [submission/redirect-museum-dec11]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+      - name: Package tracked source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/package/TourMate"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/package/TourMate"
+          cd "$RUNNER_TEMP/package/TourMate"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('.env.example')
+          lines=p.read_text().splitlines() if p.exists() else []
+          safe=[]
+          for line in lines:
+              m=re.match(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$',line)
+              if m and re.search(r'KEY|TOKEN|SECRET|PASSWORD|USER_IDS',m[1],re.I):
+                  line=m[1]+'='
+              safe.append(line)
+          Path('.env').write_text('\n'.join(safe)+'\n')
+          PY
+          printf '%s\n' 'Open README.md and docs/FINAL-SUBMISSION.md. The .env file contains placeholders only.' > SUBMISSION-README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Paeleap-TourMate-Source
+          path: ${{ runner.temp }}/package/
+          include-hidden-files: true
